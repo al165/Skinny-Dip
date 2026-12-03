@@ -7,13 +7,14 @@ import {
     apiUrl, askQuestion, fetchNodes,
     type ActionResult, type Item, type QuestionSource, type SeedKind,
 } from "../api";
-import { flowId, imageFlowId, randomRotation, resultFlowId, seedTextId, seedTitleId, selectOnly, sizeOf } from "../lib/canvas";
+import { descriptionId, flowId, imageFlowId, randomRotation, resultFlowId, selectOnly, sizeOf } from "../lib/canvas";
+import { themeHues } from "../lib/themeColours";
 import { NODE_WIDTH, RELATION_STYLE } from "../relations";
 import {
     isAnswer, isImage, isNote, isPassage,
     type AnswerData, type AnswerNode, type NodeType, type NoteData, type PassageData, type QuestionNode, type Relation, type RelationEdge,
 } from "../types";
-import { fetchAction, imageNode, makeEdge, noteNode, passageNode, toPassageData } from "./build";
+import { descriptionNode, fetchAction, imageNode, makeEdge, noteNode, passageNode, toPassageData } from "./build";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
@@ -36,6 +37,9 @@ type Store = {
     onEdgesChange: OnEdgesChange<RelationEdge>,
 
     seedKind: SeedKind,
+    /** Each theme's glow hue by DIP id (lib/themeColours.ts), from the whole theme list, loaded once. */
+    themeHues: Record<string, number>,
+    loadThemeHues: () => Promise<void>,
     seeds: Item[],
     seedsStatus: Status,
     seedsError: string | null,
@@ -50,10 +54,11 @@ type Store = {
      *  siblings are placed. Kept apart from edges because links to image nodes are not drawn. */
     chosen: Record<string, string[]>,
 
-    /** Drop a seed on the canvas at `position`: an image, or a DIP node as a title card (default) or full card. */
-    addSeed: (item: Item, position: XYPosition, asTitle?: boolean) => void,
-    /** Show (or, if it's already there, remove) the description card of a seed title node. */
-    toggleSeedText: (titleId: string) => void,
+    /** Drop a seed on the canvas at `position`: an image, or a DIP node as its card. A seed already on the
+     *  canvas (dropped before, or reached by a move) is selected and centred instead of added again. */
+    addSeed: (item: Item, position: XYPosition) => void,
+    /** Open (or, if it's open, close) the description card of a theme or issue title card. */
+    toggleDescription: (titleId: string) => void,
     addNote: (position: XYPosition) => void,
     updateNote: (flowId: string, data: Partial<NoteData>) => void,
     /** Raise a note's height to `height` px if it is shorter; never shrinks it. */
@@ -104,10 +109,13 @@ export const useGraph = create<Store>((set, get) => {
     /** Ask the canvas to centre `id` (see FocusOnAction in App.tsx). */
     const focusOn = (id: string) => set({ focus: { id, n: (get().focus?.n ?? 0) + 1 } });
 
-    /** Add `node` to the canvas, or, if a node with its id is already there, just select that one. */
+    /** Add `node` to the canvas, or, if a node with its id is already there, select and centre that one. */
     const addOrSelect = (node: NodeType) => {
         const { nodes } = get();
-        set({ nodes: nodes.some(n => n.id === node.id) ? selectOnly(nodes, node.id) : [...selectOnly(nodes), node] });
+        if (nodes.some(n => n.id === node.id)) {
+            set({ nodes: selectOnly(nodes, node.id) });
+            focusOn(node.id);
+        } else set({ nodes: [...selectOnly(nodes), node] });
     };
 
     /** Add `result` to the canvas linked from `sourceId` by `relation`, converging on the node if it's already
@@ -168,6 +176,16 @@ export const useGraph = create<Store>((set, get) => {
         seeds: [],
         seedsStatus: "idle",
         seedsError: null,
+        themeHues: {},
+        loadThemeHues: async () => {
+            try {
+                // Its own request, unshuffled, so the hues don't depend on which seeds tab is open.
+                set({ themeHues: themeHues((await fetchNodes("theme")).map(t => t.id)) });
+            } catch (e) {
+                console.error("Could not load the themes for their colours", e);   // ThemeNode falls back
+            }
+        },
+
         loadSeeds: async (kind = get().seedKind, shuffled = true) => {
             if (get().seedsStatus === "loading") return;
             set({ seedKind: kind, seedsStatus: "loading", seedsError: null });
@@ -190,7 +208,7 @@ export const useGraph = create<Store>((set, get) => {
         picker: null,
         chosen: {},
 
-        addSeed: (item, position, asTitle = true) => {
+        addSeed: (item, position) => {
             if (item.role === "image") {
                 // Keyed by slug, like image results from the Images move, so both paths reach one node.
                 // The library already gives an absolute URL.
@@ -198,24 +216,20 @@ export const useGraph = create<Store>((set, get) => {
                 addOrSelect(imageNode(imageFlowId(item.slug ?? item.id), at, item, item.url ?? ""));
                 return;
             }
-            const id = asTitle ? seedTitleId(item.id) : flowId(item.id);
-            const data: PassageData = { ...toPassageData(item), isSeed: true, isSeedTitle: asTitle };
-            addOrSelect(passageNode(id, { x: position.x - NODE_WIDTH / 2, y: position.y - 40 }, data));
+            // flowId, like a move's results: a seed and the same node reached by a move are one card.
+            addOrSelect(passageNode(flowId(item.id), { x: position.x - NODE_WIDTH / 2, y: position.y - 40 }, toPassageData(item)));
         },
 
-        toggleSeedText: (titleId) => {
+        toggleDescription: (titleId) => {
             const { nodes, edges } = get();
             const title = nodes.find(n => n.id === titleId);
-            if (!title || !isPassage(title) || !title.data.isSeedTitle) return;
-            const textId = seedTextId(title.data.dipId);
+            if (!title || !isPassage(title) || (title.type !== "theme" && title.type !== "issue")) return;
+            const textId = descriptionId(title.data.dipId);
             if (nodes.some(n => n.id === textId)) {
                 get().removeNode(textId);
                 return;
             }
-            const position = RELATION_STYLE.description.place(title.position, sizeOf(title, 80), 0);
-            // Same DIP node as the title (dipId, holder, sources…), so moves and Ask behave the same on both.
-            const text = passageNode(textId, position,
-                { ...title.data, isSeedTitle: false, isSeedText: true, pending: null, notice: null, rotation: randomRotation() });
+            const text = descriptionNode(title, RELATION_STYLE.description.place(title.position, sizeOf(title, 80), 0));
             set({
                 nodes: [...selectOnly(nodes), text],
                 edges: [...edges, makeEdge(titleId, textId, "description", { why: "description", score: 1 })],

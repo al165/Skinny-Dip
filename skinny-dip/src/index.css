@@ -349,6 +349,7 @@ a:visited {
     box-shadow: var(--shadow);
 }
 
+/* Only the corpus question node uses .seed now: seeds from the panel are ordinary cards. */
 .passage-node.seed {
     border-radius: 24px;
     border: none;
@@ -402,6 +403,74 @@ a:visited {
     margin: 2px 0 4px;
 }
 
+/* Title cards (nodes/ThemeNode.tsx, IssueNode.tsx): the title alone, with a +/− that opens a
+   .description-node. For now they share this look and differ by heading size: an issue's is smaller.
+   Arguments (.argument-node), passages and holders (.plain-node) are full cards in the plain style. */
+.theme-node,
+.issue-node,
+.description-node {
+    border-radius: 24px;
+    border: none;
+    background: var(--seed);
+    color: var(--seed-text);
+    padding: 20px;
+}
+
+.theme-node {
+    background: none;
+    color: var(--text-h);
+}
+
+/* --theme-hue is set per theme by ThemeNode (lib/themeColours.ts). oklch keeps every hue at the same
+   lightness and strength, so no theme's glow looks brighter than another's. */
+.glow {
+    --theme-hue: 330;
+    --glow-color-start: oklch(74% 0.17 var(--theme-hue) / 0.8);
+    --glow-color-end: oklch(74% 0.17 var(--theme-hue) / 0);
+    width: 300%;
+    aspect-ratio: 1.0;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(50% 50% at 50% 50%, var(--glow-color-start) 0%, var(--glow-color-end) 100%);
+    filter: blur(5em);
+    pointer-events: none;
+}
+
+.theme-node .title,
+.issue-node .title {
+    margin: 0;
+    text-align: center;
+    font-weight: normal;
+    color: inherit;
+}
+
+.toggle-description {
+    width: 3em;
+    height: 3em;
+    border: none;
+    border-radius: 1000px;
+    background-color: var(--seed);
+    color: var(--seed-text);
+    box-shadow: var(--shadow-light);
+}
+
+.theme-node .title {
+    font-size: 36px;
+    line-height: 1.2;
+}
+
+
+.theme-node.selected {
+    box-shadow: none !important;
+}
+
+.issue-node .title {
+    font-size: 22px;
+    line-height: 1.25;
+}
+
 .passage-node .text {
     margin: 0;
     white-space: pre-line;
@@ -434,16 +503,6 @@ a:visited {
     margin-top: 6px;
     font-size: 11px;
     color: var(--notice);
-}
-
-.toggle-description {
-    width: 3em;
-    height: 3em;
-    border: none;
-    border-radius: 1000px;
-    background-color: var(--seed);
-    color: var(--seed-text);
-    box-shadow: var(--shadow-light);
 }
 
 .actions {

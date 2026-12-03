@@ -6,7 +6,7 @@ import type { ImageRelation, Item, Kind, PassageRelation, Provenance, QuestionSo
 
 /** Everything an edge can stand for: the API moves, plus three links made on the canvas:
  *  "answer" (card or corpus question → its answer), "cites" (answer → a source it cited) and
- *  "description" (seed title → its description card). */
+ *  "description" (title card → its description card). */
 export type Relation = PassageRelation | ImageRelation | "answer" | "cites" | "description";
 
 // --- nodes -------------------------------------------------------------------------------
@@ -18,12 +18,6 @@ export type PassageData = {
     title: string,
     text: string,
     rotation: number,
-    /** Dragged in from the seeds panel (seed styling). */
-    isSeed?: boolean,
-    /** The title half of a seed (`seedTitleId`): shows only the title, and can expand its description. */
-    isSeedTitle?: boolean,
-    /** The description half of a seed (`seedTextId`): shows `text` without the title. */
-    isSeedText?: boolean,
     role?: string | null,
     abstraction?: number | null,
     document?: string | null,
@@ -40,7 +34,17 @@ export type PassageData = {
     /** Last problem when expanding (empty results, offline fallback, server error). */
     notice?: string | null,
 };
-export type PassageNode = Node<PassageData, "passage">;
+/** The node types a DIP card can be: one each for themes, issues and arguments (type from the kind,
+ *  `cardType`), "description" for the card a theme or issue title card opens, and "passage" for the rest
+ *  (verbatim passages and holders). Themes and issues are title cards; the others are shown whole. */
+export type CardType = "theme" | "issue" | "argument" | "description" | "passage";
+export type PassageNode = Node<PassageData, CardType>;
+
+const CARD_TYPES: ReadonlySet<string> = new Set<CardType>(["theme", "issue", "argument", "description", "passage"]);
+
+/** The node type for a card of `kind` (its title card, for the kinds that have one). */
+export const cardType = (kind: Kind): CardType =>
+    kind === "theme" || kind === "issue" || kind === "argument" ? kind : "passage";
 
 /** A free text note, added from the "+ note" button. */
 export type NoteData = {
@@ -103,7 +107,8 @@ export type NodeType = PassageNode | NoteNode | ImageNode | QuestionNode | Answe
 
 // Type guards. `n.type === "passage"` narrows under TS 7 (tsc -b) but not under TS 6 (vtsls in the editor),
 // because xyflow's Node is an intersection with a conditional type. Guards narrow on both.
-export const isPassage = (n: NodeType): n is PassageNode => n.type === "passage";
+/** Any DIP card (theme, issue, argument, holder or passage), whichever node type draws it. */
+export const isPassage = (n: NodeType): n is PassageNode => CARD_TYPES.has(n.type);
 export const isNote = (n: NodeType): n is NoteNode => n.type === "note";
 export const isImage = (n: NodeType): n is ImageNode => n.type === "image";
 export const isAnswer = (n: NodeType): n is AnswerNode => n.type === "answer";

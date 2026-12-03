@@ -95,7 +95,7 @@ export const RELATION_STYLE: Record<Relation, RelationStyle> = {
         place: (p, s, n) => ({ x: p.x + spread(n) * (W + 40), y: p.y + s.h + GAP }),
     },
     "description": {
-        label: null, colour: "#3a5e48", hint: "The seed's description", strokeDasharray: "1 6",
+        label: null, colour: "#3a5e48", hint: "The card's description", strokeDasharray: "1 6",
         sourceHandle: "s-right", targetHandle: "t-left", markerProps: null,
         place: (p, s) => ({ x: p.x + s.w + 80, y: p.y }),
     },

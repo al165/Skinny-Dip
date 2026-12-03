@@ -30,7 +30,7 @@ export interface TooltipOptions {
     placement: TipPlacement,
 }
 
-export const TOOLTIP_DEFAULTS: TooltipOptions = {
+const TOOLTIP_DEFAULTS: TooltipOptions = {
     openDelay: 500,
     closeDelay: 100,
     skipDelay: 400,

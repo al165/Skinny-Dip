@@ -1,4 +1,4 @@
-import { Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, type DragEvent } from "react";
 
@@ -9,13 +9,19 @@ import { useCanvasCentre } from "./lib/hooks";
 import { Tooltips } from "./lib/Tooltip";
 import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
+import { ArgumentNode } from "./nodes/ArgumentNode";
+import { DescriptionNode } from "./nodes/DescriptionNode";
+import { IssueNode } from "./nodes/IssueNode";
 import { PassageNode } from "./nodes/PassageNode";
+import { ThemeNode } from "./nodes/ThemeNode";
 import { QuestionNode } from "./nodes/QuestionNode";
 import { ResultsPanel } from "./panels/ResultsPanel";
 import { SEED_DRAG_TYPE, SeedsPanel } from "./panels/SeedsPanel";
 import { useGraph } from "./store/graphs";
 
-const nodeTypes = { passage: PassageNode, note: NoteNode, image: ImageNode, question: QuestionNode, answer: AnswerNode };
+const nodeTypes = {
+    theme: ThemeNode, issue: IssueNode, argument: ArgumentNode, description: DescriptionNode, passage: PassageNode, note: NoteNode, image: ImageNode, question: QuestionNode, answer: AnswerNode,
+};
 const edgeTypes = { relation: RelationEdge };
 
 /** Notes get their own drag type so the drop handler can tell them apart from seeds. */
@@ -53,7 +59,8 @@ function FocusOnAction() {
 
 function Canvas() {
     const loadSeeds = useGraph(s => s.loadSeeds);
-    useEffect(() => { loadSeeds(); }, [loadSeeds]);
+    const loadThemeHues = useGraph(s => s.loadThemeHues);
+    useEffect(() => { loadSeeds(); loadThemeHues(); }, [loadSeeds, loadThemeHues]);
 
     const nodes = useGraph(s => s.nodes);
     const edges = useGraph(s => s.edges);
@@ -113,7 +120,7 @@ function Canvas() {
         >
             <FocusOnAction />
             <Controls />
-            <MiniMap pannable zoomable />
+            {/* <MiniMap pannable zoomable /> */}
             <SeedsPanel />
             <ResultsPanel />
             <Panel id="canvas-buttons" position="top-right">

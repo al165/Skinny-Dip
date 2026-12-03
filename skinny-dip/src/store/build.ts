@@ -2,10 +2,10 @@
 import { MarkerType, type XYPosition } from "@xyflow/react";
 
 import { runAction, runImagePassages, type Item } from "../api";
-import { IMAGE_Z, randomRotation } from "../lib/canvas";
+import { descriptionId, IMAGE_Z, randomRotation } from "../lib/canvas";
 import { RELATION_STYLE } from "../relations";
 import {
-    isImage, isPassage,
+    cardType, isImage, isPassage,
     type ImageNode, type NoteNode, type PassageData, type PassageNode, type Relation, type RelationEdge,
 } from "../types";
 
@@ -36,8 +36,16 @@ export function toPassageData(r: Item): PassageData {
     };
 }
 
+/** A DIP card; its node type (ThemeNode, IssueNode, …) follows `data.kind`. See descriptionNode for the
+ *  card a title card opens. */
 export const passageNode = (id: string, position: XYPosition, data: PassageData): PassageNode =>
-    ({ id, type: "passage", position, data, selected: false });
+    ({ id, type: cardType(data.kind), position, data, selected: false });
+
+/** The description card of title card `title`: the same DIP node, shown without its title. */
+export const descriptionNode = (title: PassageNode, position: XYPosition): PassageNode => ({
+    id: descriptionId(title.data.dipId), type: "description", position, selected: false,
+    data: { ...title.data, pending: null, notice: null, rotation: randomRotation() },
+});
 
 /** An image node; `url` must already be absolute. Only the width is set: the height follows the picture. */
 export const imageNode = (id: string, position: XYPosition, item: Item, url: string): ImageNode => ({

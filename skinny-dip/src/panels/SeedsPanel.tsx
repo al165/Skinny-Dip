@@ -2,7 +2,7 @@ import { Panel } from "@xyflow/react";
 import { useMemo, useState, type DragEvent } from "react";
 
 import type { Item, SeedKind } from "../api";
-import { sendOnEnter, useQuestionSpot } from "../lib/hooks";
+import { sendOnEnter, useCanvasCentre, useQuestionSpot } from "../lib/hooks";
 import { useGraph } from "../store/graphs";
 
 /** The drag payload type of a seed (the item as JSON); App's drop handler reads it. */
@@ -84,6 +84,15 @@ function SeedList() {
         e.dataTransfer.effectAllowed = "move";
     };
 
+    // A click (rather than a drag) puts the seed in the middle of the visible canvas, like a drop.
+    const addSeed = useGraph(s => s.addSeed);
+    const setSideOpen = useGraph(s => s.setSideOpen);
+    const canvasCentre = useCanvasCentre();
+    const onClick = (item: Item) => {
+        addSeed(item, canvasCentre());
+        setSideOpen(false);
+    };
+
     return (
         <>
             <div className="panel-head">
@@ -96,18 +105,18 @@ function SeedList() {
                 <div className="count">
                     {status === "loading" && "Loading…"}
                     {status === "error" && <span className="error">Could not load: {error}</span>}
-                    {status === "ready" && `${shown.length} of ${seeds.length} · drag one onto the canvas`}
+                    {status === "ready" && `${shown.length} of ${seeds.length} · click or drag one onto the canvas`}
                 </div>
             </div>
             <div className="seed-list">
                 {shown.map(item => item.role === "image" ? (
-                    <div key={item.id} className="seed seed-image" draggable onDragStart={e => onDragStart(e, item)} title={item.text}>
+                    <div key={item.id} className="seed seed-image" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} title={item.text}>
                         <img src={item.url ?? undefined} alt={item.title} loading="lazy" draggable={false} />
                         <div className="seed-title">{item.title}</div>
                         {item.credit && <div className="seed-credit">{item.credit}</div>}
                     </div>
                 ) : (
-                    <div key={item.id} className="seed" draggable onDragStart={e => onDragStart(e, item)} title={item.text}>
+                    <div key={item.id} className="seed" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} title={item.text}>
                         <div className="seed-text">{item.title}</div>
                     </div>
                 ))}

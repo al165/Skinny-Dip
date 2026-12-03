@@ -5,6 +5,7 @@ import { useCallback, useEffect, type DragEvent } from "react";
 import type { Item } from "./api";
 import { RelationEdge } from "./edges/RelationEdge";
 import { AnswerNode } from "./nodes/AnswerNode";
+import { useCanvasCentre } from "./lib/hooks";
 import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { PassageNode } from "./nodes/PassageNode";
@@ -37,6 +38,11 @@ function Canvas() {
         e.dataTransfer.setData(NOTE_DRAG_TYPE, "note");
         e.dataTransfer.effectAllowed = "move";
     };
+
+    // A click (rather than a drag) drops the note in the middle of the visible canvas.
+    // The note focuses itself on mount (NoteNode).
+    const canvasCentre = useCanvasCentre();
+    const onClickNote = () => addNote(canvasCentre());
 
     const onDragOver = useCallback((e: DragEvent) => {
         const types = e.dataTransfer.types;
@@ -80,7 +86,7 @@ function Canvas() {
             <ResultsPanel />
             <Panel id="canvas-buttons" position="top-right">
                 {nodes.length > 0 && <button className="clear" onClick={clear} title="Clear the canvas">clear</button>}
-                <button className="note" draggable onDragStart={onDragNoteStart} title="Drag to add a text note">+ note</button>
+                <button className="note" draggable onDragStart={onDragNoteStart} onClick={onClickNote} title="Click or drag to add a text note">+ note</button>
             </Panel>
         </ReactFlow>
     );

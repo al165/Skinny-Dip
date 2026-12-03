@@ -3,7 +3,7 @@ import { Panel } from "@xyflow/react";
 import { apiUrl } from "../api";
 import { resultFlowId } from "../lib/canvas";
 import { useEscape } from "../lib/hooks";
-import { accent, RELATION_STYLE } from "../relations";
+import { RELATION_STYLE } from "../relations";
 import { useGraph } from "../store/graphs";
 import { isImage, isPassage } from "../types";
 import { ResultCard } from "./ResultCard";

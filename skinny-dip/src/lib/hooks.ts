@@ -18,6 +18,15 @@ export function useQuestionSpot() {
     return () => screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 3 });
 }
 
+/** The middle of the visible canvas, in flow coordinates: where a clicked (not dragged) note or seed goes. */
+export function useCanvasCentre() {
+    const { screenToFlowPosition } = useReactFlow();
+    return () => {
+        const r = document.getElementById("flow-container")!.getBoundingClientRect();
+        return screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    };
+}
+
 /** A textarea keydown handler: Enter sends, Shift+Enter adds a line. */
 export const sendOnEnter = (send: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {

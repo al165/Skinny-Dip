@@ -1,11 +1,11 @@
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, useInternalNode, type EdgeProps, Position } from "@xyflow/react";
+import { BaseEdge, getBezierPath, useInternalNode, type EdgeProps, Position } from "@xyflow/react";
 
 //import { RELATION_STYLE } from "../relations";
 import type { RelationEdge as RelationEdgeType } from "../types";
 import { customBezierEdge, getEdgeParams } from "./floating";
 
 /** A floating edge (it joins the nearest points of the two tilted cards) with its relation's label. */
-export function RelationEdge({ id, source, target, data, markerEnd, style }: EdgeProps<RelationEdgeType>) {
+export function RelationEdge({ id, source, target, markerEnd, style }: EdgeProps<RelationEdgeType>) {
     const sourceNode = useInternalNode(source);
     const targetNode = useInternalNode(target);
     if (!sourceNode || !targetNode) return null;
@@ -15,7 +15,7 @@ export function RelationEdge({ id, source, target, data, markerEnd, style }: Edg
     const isHorizontal = (p: Position) => p === Position.Left || p === Position.Right;
     const perpendicular = isHorizontal(sourcePos) !== isHorizontal(targetPos);
 
-    const [path, labelX, labelY] = perpendicular ? getBezierPath({
+    const [path] = perpendicular ? getBezierPath({
         sourceX: sx, sourceY: sy, sourcePosition: sourcePos,
         targetX: tx, targetY: ty, targetPosition: targetPos,
     }) : customBezierEdge({

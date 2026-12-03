@@ -101,14 +101,17 @@ export type PassageRelation = typeof RELATIONS[number];
 export const IMAGE_RELATIONS = ["image-passages"] as const;
 export type ImageRelation = typeof IMAGE_RELATIONS[number];
 
-/** The moves each kind of node offers (the API answers 400 for the others). */
-export const MOVES: Record<string, readonly PassageRelation[]> = {
+/** Moves the canvas doesn't offer for now (the API still serves them); take one out of here to bring it back. */
+const HIDDEN_MOVES: ReadonlySet<PassageRelation> = new Set(["holder", "shared-with"]);
+
+/** The moves each kind of node offers (the API answers 400 for the others), less HIDDEN_MOVES. */
+export const MOVES: Record<string, readonly PassageRelation[]> = Object.fromEntries(Object.entries({
     argument: ["counter", "evidence", "neighbours", "zoom-in", "zoom-out", "shared-with", "sources", "holder", "images"],
     issue: ["zoom-in", "zoom-out", "neighbours", "images"],
     theme: ["zoom-in", "neighbours", "images"],
     holder: ["holder"],
     passage: ["arguments-here", "images"],
-};
+} satisfies Record<Kind, readonly PassageRelation[]>).map(([kind, moves]) => [kind, moves.filter(m => !HIDDEN_MOVES.has(m))]));
 
 // --- requests ----------------------------------------------------------------------------
 

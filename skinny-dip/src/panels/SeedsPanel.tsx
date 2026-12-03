@@ -12,7 +12,7 @@ const KINDS: [SeedKind, string][] = [
     ["theme", "Themes"],
     ["issue", "Issues"],
     ["argument", "Arguments"],
-    ["holder", "Holders"],
+    // ["holder", "Holders"],   // hidden for now
     ["image", "Images"],
 ];
 

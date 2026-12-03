@@ -1003,3 +1003,8 @@ a:visited {
         animation: none;
     }
 }
+
+/* Relation icons near the source end of an edge (edges/RelationEdge.tsx); clicks go through to the edge. */
+.edge-icon {
+    pointer-events: none;
+}

@@ -84,7 +84,7 @@ export const RELATION_STYLE: Record<Relation, RelationStyle> = {
         place: (p, s, n) => ({ x: p.x + s.w + GAP, y: p.y + 200 + spread(n) * 260 }),
     },
     "answer": {
-        label: "Answer", colour: "#1f6feb", hint: "Ask the LLM a question about this card",
+        label: "Answer", colour: "#6C6057", hint: "Ask the LLM a question about this card",
         sourceHandle: "s-left", targetHandle: "t-right",
         // to the left, fanning out up and down (shares the left with Counter)
         place: (p, _s, n) => ({ x: p.x + W + GAP, y: p.y + spread(n) * 260 }),

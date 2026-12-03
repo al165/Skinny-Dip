@@ -872,10 +872,10 @@ a:visited {
     line-height: 1.45;
 }
 
-.passage-node.verbatim mark {
-    background: color-mix(in srgb, #ffd54f 70%, transparent);
-    color: inherit;
-}
+/* .passage-node.verbatim mark { */
+/*     background: color-mix(in srgb, #ffd54f 70%, transparent); */
+/*     color: inherit; */
+/* } */
 
 /* Images move: thumbnails and credit in the results panel (always show the credit). */
 .result .result-thumb {
@@ -893,15 +893,6 @@ a:visited {
 }
 
 /* ── Ask: questions to the LLM about a card, a selection in it, or the corpus ─────────── */
-
-.ask-selection {
-    margin: 0;
-    padding: 4px 8px;
-    border-left: 3px solid var(--seed);
-    font-size: 12px;
-    max-height: 90px;
-    overflow-y: auto;
-}
 
 .ask-input {
     padding: 6px 8px;
@@ -969,8 +960,53 @@ a:visited {
     border-radius: 20px;
 }
 
-.passage-node.kind-answer .ask-selection {
-    margin: 4px 0 6px;
+/* The question is the answer node's title. */
+.passage-node.kind-answer .answer-title {
+    font-size: 17px;
+    line-height: 1.3;
+    font-weight: 600;
+    margin: 0 20px 6px 0;
+    /* clear of the remove button */
+}
+
+/* A selection asked about: marked in its card's text (Card.tsx) and above its answer node (AnswerNode.tsx).
+   --ask-mark is the one colour for both. */
+:root {
+    --ask-mark: #EDFF00;
+}
+
+/* .passage-node to beat the verbatim passages' yellow mark (same specificity, later in the file) */
+.passage-node mark.asked,
+.ask-quote mark.asked,
+mark {
+    background: var(--ask-mark);
+    color: inherit;
+    border-radius: 100px;
+    padding: 3px;
+}
+
+/* The selection above an answer node: outside the card, so it doesn't change the node's size. */
+.ask-quote {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 8px);
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--text-h);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    /* the whole selection is in its tooltip */
+    line-clamp: 4;
+    overflow: hidden;
+}
+
+.ask-quote mark {
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding: 6px 6px !important;
 }
 
 /* the question box of an answer node that hasn't been asked yet (or failed) */

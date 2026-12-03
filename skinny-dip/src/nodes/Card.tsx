@@ -3,10 +3,12 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { MOVES } from "../api";
 import { descriptionId } from "../lib/canvas";
-import { VOICE_LABEL, withHighlight } from "../lib/text";
+import { useShallow } from "zustand/react/shallow";
+
+import { findMark, highlightMark, VOICE_LABEL, withMarks } from "../lib/text";
 import { accent, RELATION_STYLE } from "../relations";
 import { useGraph } from "../store/graphs";
-import type { PassageData, PassageNode } from "../types";
+import { isAnswer, type PassageData, type PassageNode } from "../types";
 import { Handles, MovesToolbar, RemoveButton, Rotated } from "./parts";
 
 /** The heading element a card's title is set in: each level down the hierarchy is smaller. */
@@ -77,6 +79,19 @@ function useTextSelection(ref: RefObject<HTMLElement | null>, selected: boolean)
     return selected ? picked : "";
 }
 
+/** Marks for the text of this DIP node that questions were asked about (answer nodes with a selection),
+ *  so a selection stays highlighted once asked; the tooltip is the question. Drafts count, so the mark
+ *  appears as soon as Ask is clicked. */
+function useAskedMarks(dipId: string, text: string) {
+    // Flat [selection, question, …] strings, so the shallow compare holds when nothing changed.
+    const pairs = useGraph(useShallow(s => s.nodes.flatMap(n =>
+        isAnswer(n) && n.data.about === dipId && n.data.selection ? [n.data.selection, n.data.question] : [])));
+    const marks = [];
+    for (let i = 0; i < pairs.length; i += 2)
+        marks.push(findMark(text, pairs[i], { className: "asked", tip: pairs[i + 1] || "Being asked about" }));
+    return marks;
+}
+
 /** The +/− button beside a title card that shows or hides its description card. */
 function DescriptionToggle({ id, dipId }: { id: string, dipId: string }) {
     const toggleDescription = useGraph(s => s.toggleDescription);
@@ -96,6 +111,7 @@ function CardBody({ data, selected, textRef, TitleTag }:
     { data: PassageData, selected: boolean, textRef: RefObject<HTMLParagraphElement | null>, TitleTag: TitleTag | null }) {
     const verbatim = data.provenance === "verbatim";
     const sources = data.sources ?? [];
+    const asked = useAskedMarks(data.dipId, data.text);
     return (
         <>
             <header>
@@ -103,7 +119,7 @@ function CardBody({ data, selected, textRef, TitleTag }:
             </header>
             {TitleTag && <TitleTag className="title">{data.title}</TitleTag>}
             <p className={`text${selected ? " nowheel nodrag" : ""}`} ref={textRef}>
-                {verbatim ? withHighlight(data.text, data.highlight) : data.text}
+                {withMarks(data.text, [verbatim ? highlightMark(data.text, data.highlight) : null, ...asked])}
             </p>
 
             {data.reception && data.reception.length > 0 &&

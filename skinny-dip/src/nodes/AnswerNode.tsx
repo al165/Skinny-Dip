@@ -9,7 +9,8 @@ import type { AnswerNode as AnswerNodeType } from "../types";
 import { Handles, RemoveButton, Rotated } from "./parts";
 
 /** An LLM answer on the canvas. It's placed when Ask is clicked, as a question box (draft); once asked, the
- *  question becomes its title and the answer fills in below. Its citation chips add the cited sources. */
+ *  question becomes its title and the answer fills in below. Its citation chips add the cited sources.
+ *  A question about a selection shows that selection above the node, marked as it is in the card. */
 export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
     const addCited = useGraph(s => s.addCited);
     const submit = useGraph(s => s.submitQuestion);
@@ -20,14 +21,13 @@ export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
 
     return (
         <Rotated deg={data.rotation}>
+            {/* Outside the card, so the node's size (and its edges' anchors) is the card's alone. */}
+            {data.selection &&
+                <blockquote className="ask-quote" data-tip={data.selection}><mark className="asked">{data.selection}</mark></blockquote>}
+
             <div className={`passage-node kind-answer${selected ? " selected" : ""}`} style={accent(RELATION_STYLE.answer.colour)}>
                 <Handles />
-                <header>
-                    <span className="kind">{data.status === "ready" ? `answer · ${data.model}` : data.about ? "ask" : "ask the corpus"}</span>
-                    {selected && <RemoveButton id={id} />}
-                </header>
-
-                {data.selection && <blockquote className="ask-selection"><mark>{data.selection}</mark></blockquote>}
+                {selected && <RemoveButton id={id} />}
 
                 {editing
                     ? <QuestionBox
@@ -36,7 +36,7 @@ export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
                         onSend={q => submit(id, q)}
                         onLeave={q => q.trim() ? updateAnswer(id, { question: q }) : removeNode(id)}
                     />
-                    : <div className="title">{data.question}</div>}
+                    : <h3 className="title">{data.question}</h3>}
 
                 {data.status === "loading" && <div className="ask-status">Reading the arguments, passages and issues…</div>}
 

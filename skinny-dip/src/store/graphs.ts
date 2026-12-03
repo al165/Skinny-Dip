@@ -29,6 +29,8 @@ export type Picker = {
 
 type Store = {
     nodes: NodeType[],
+    /** The node an action just added (or went back to), for the canvas to pan to; `n` makes each request new. */
+    focus: { id: string, n: number } | null,
     edges: RelationEdge[],
     onNodesChange: OnNodesChange<NodeType>,
     onEdgesChange: OnEdgesChange<RelationEdge>,
@@ -99,6 +101,9 @@ export const useGraph = create<Store>((set, get) => {
                         : isImage(n) ? { ...n, data: { ...n.data, pending } } : n),
         });
 
+    /** Ask the canvas to centre `id` (see FocusOnAction in App.tsx). */
+    const focusOn = (id: string) => set({ focus: { id, n: (get().focus?.n ?? 0) + 1 } });
+
     /** Add `node` to the canvas, or, if a node with its id is already there, just select that one. */
     const addOrSelect = (node: NodeType) => {
         const { nodes } = get();
@@ -118,6 +123,7 @@ export const useGraph = create<Store>((set, get) => {
         const linked = chosen[chosenKey] ?? [];
         if (linked.includes(targetId)) {
             set({ nodes: selectOnly(nodes, targetId) });
+            focusOn(targetId);
             return;
         }
 
@@ -139,6 +145,7 @@ export const useGraph = create<Store>((set, get) => {
             edges: drawEdge ? [...edges, makeEdge(parent.id, targetId, relation, result)] : edges,
             chosen: { ...chosen, [chosenKey]: [...linked, targetId] },
         });
+        focusOn(targetId);
     };
 
     const patchAnswer = (id: string, data: Partial<AnswerData>) =>
@@ -153,6 +160,7 @@ export const useGraph = create<Store>((set, get) => {
     return {
         nodes: [],
         edges: [],
+        focus: null,
         onNodesChange: (changes) => set({ nodes: applyNodeChanges(changes, get().nodes) }),
         onEdgesChange: (changes) => set({ edges: applyEdgeChanges(changes, get().edges) }),
 
@@ -212,6 +220,7 @@ export const useGraph = create<Store>((set, get) => {
                 nodes: [...selectOnly(nodes), text],
                 edges: [...edges, makeEdge(titleId, textId, "description", { why: "description", score: 1 })],
             });
+            focusOn(textId);
         },
 
         addNote: (position) => set({ nodes: [...selectOnly(get().nodes), noteNode(position)] }),
@@ -309,6 +318,7 @@ export const useGraph = create<Store>((set, get) => {
             const draft = answers.find(a => a.data.status === "draft" && a.data.selection === selection);
             if (draft) {
                 set({ nodes: selectOnly(nodes, draft.id) });
+                focusOn(draft.id);
                 return;
             }
             const answer = newAnswer(RELATION_STYLE.answer.place(card.position, sizeOf(card), answers.length),
@@ -317,6 +327,7 @@ export const useGraph = create<Store>((set, get) => {
                 nodes: [...selectOnly(nodes), answer],
                 edges: [...edges, makeEdge(card.id, answer.id, "answer", { why: selection ?? "Ask", score: 1 })],
             });
+            focusOn(answer.id);
         },
 
         submitQuestion: async (answerId, question) => {

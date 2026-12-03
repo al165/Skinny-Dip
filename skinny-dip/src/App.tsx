@@ -21,6 +21,36 @@ const edgeTypes = { relation: RelationEdge };
 /** Notes get their own drag type so the drop handler can tell them apart from seeds. */
 const NOTE_DRAG_TYPE = "application/x-dip-note";
 
+/** How long the pan to a node an action added takes (ms); none when the system asks for reduced motion. */
+const FOCUS_PAN_MS = 400;
+
+/** Centre the canvas on the node an action just added (store `focus`), keeping the zoom. A new node is
+ *  measured a frame or two after it is added, so this waits for that before reading its size. */
+function FocusOnAction() {
+    const focus = useGraph(s => s.focus);
+    const { getInternalNode, getZoom, setCenter } = useReactFlow();
+
+    useEffect(() => {
+        if (!focus) return;
+        let frame = 0, tries = 0;
+        const go = () => {
+            const node = getInternalNode(focus.id);
+            const { width, height } = node?.measured ?? {};
+            if (!node || !width || !height) {
+                if (++tries < 30) frame = requestAnimationFrame(go);
+                return;
+            }
+            const { x, y } = node.internals.positionAbsolute;
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            setCenter(x + width / 2, y + height / 2, { zoom: getZoom(), duration: reduced ? 0 : FOCUS_PAN_MS });
+        };
+        frame = requestAnimationFrame(go);
+        return () => cancelAnimationFrame(frame);
+    }, [focus, getInternalNode, getZoom, setCenter]);
+
+    return null;
+}
+
 function Canvas() {
     const loadSeeds = useGraph(s => s.loadSeeds);
     useEffect(() => { loadSeeds(); }, [loadSeeds]);
@@ -81,6 +111,7 @@ function Canvas() {
             minZoom={0.5}
             maxZoom={5}
         >
+            <FocusOnAction />
             <Controls />
             <MiniMap pannable zoomable />
             <SeedsPanel />

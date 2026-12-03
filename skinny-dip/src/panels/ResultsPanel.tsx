@@ -31,10 +31,10 @@ export function ResultsPanel() {
                 <div className="panel-head">
                     <div className="results-title">
                         <span className="relation">{style.label}</span>
-                        <button className="close" title="Close (Esc)" onClick={close}>×</button>
+                        <button className="close" data-tip="Close (Esc)" aria-label="Close" onClick={close}>×</button>
                     </div>
                     {source && (isPassage(source) || isImage(source)) &&
-                        <div className="results-source" title={isPassage(source) ? source.data.text : source.data.description}>of {source.data.title}</div>}
+                        <div className="results-source" data-tip={isPassage(source) ? source.data.text : source.data.description}>of {source.data.title}</div>}
                     <div className="count">
                         {picker.status === "loading" && "Loading…"}
                         {picker.notice && <span className="error">{picker.notice}</span>}

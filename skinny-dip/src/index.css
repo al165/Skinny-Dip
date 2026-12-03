@@ -962,3 +962,44 @@ a:visited {
     right: 12px;
     color: var(--seed-text);
 }
+
+/* Tooltips (lib/Tooltip.tsx). Timings live in <Tooltips> props in App.tsx; looks live here. */
+.tooltip {
+    --tooltip-bg: var(--surface-2);
+    --tooltip-fg: var(--text);
+    --tooltip-fade: 120ms;
+
+    position: fixed;
+    z-index: 10000;
+    max-width: 280px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-fg);
+    box-shadow: var(--shadow-light);
+    font: 12px/1.35 var(--sans);
+    white-space: pre-line;
+    /* keep \n line breaks */
+    overflow-wrap: anywhere;
+    /* long URLs */
+    pointer-events: none;
+    animation: tooltip-in var(--tooltip-fade) ease-out;
+}
+
+/* Swapping straight from one tip to the next (within skipDelay) doesn't fade. */
+.tooltip[data-instant] {
+    animation: none;
+}
+
+@keyframes tooltip-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tooltip {
+        animation: none;
+    }
+}

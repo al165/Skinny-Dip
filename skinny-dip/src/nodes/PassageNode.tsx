@@ -30,7 +30,7 @@ export function PassageNode({ id, data, selected }: NodeProps<PassageNodeType>) 
                     <button className="ask-selection-button nodrag" style={accent(RELATION_STYLE.answer.colour)}
                         onMouseDown={e => e.preventDefault() /* keep the text selected */}
                         onClick={() => openAsk(id, selection)}
-                        title={selection}>
+                        data-tip={selection}>
                         Ask about “{selection.length > 40 ? selection.slice(0, 40) + "…" : selection}”
                     </button>
                 </NodeToolbar>}
@@ -38,7 +38,7 @@ export function PassageNode({ id, data, selected }: NodeProps<PassageNodeType>) 
             {data.isSeedTitle && <DescriptionToggle id={id} dipId={data.dipId} />}
 
             <MovesToolbar id={id} moves={MOVES[data.kind] ?? []} pending={data.pending}>
-                <button title={RELATION_STYLE.answer.hint} style={accent(RELATION_STYLE.answer.colour)} onClick={() => openAsk(id, null)}>
+                <button data-tip={RELATION_STYLE.answer.hint} style={accent(RELATION_STYLE.answer.colour)} onClick={() => openAsk(id, null)}>
                     Ask
                 </button>
             </MovesToolbar>
@@ -69,7 +69,7 @@ function DescriptionToggle({ id, dipId }: { id: string, dipId: string }) {
     const shown = useGraph(s => s.nodes.some(n => n.id === seedTextId(dipId)));
     return (
         <NodeToolbar position={Position.Right} align="center">
-            <button className="nodrag toggle-description" title={shown ? "Hide the description" : "Show the description"}
+            <button className="nodrag toggle-description" data-tip={shown ? "Hide the description" : "Show the description"}
                 onClick={() => toggleSeedText(id)}>
                 {shown ? "−" : "+"}
             </button>
@@ -84,7 +84,7 @@ function CardBody({ data, selected, textRef }: { data: PassageData, selected: bo
     return (
         <>
             <header>
-                {data.holder && <div className={`holder-chip holder-${data.holder.type}`} title={data.holder.type}>{data.holder.name}</div>}
+                {data.holder && <div className={`holder-chip holder-${data.holder.type}`} data-tip={data.holder.type}>{data.holder.name}</div>}
             </header>
             {!data.isSeedText && <div className="title">{data.title}</div>}
             <p className={`text${selected ? " nowheel nodrag" : ""}`} ref={textRef}>
@@ -103,7 +103,7 @@ function CardBody({ data, selected, textRef }: { data: PassageData, selected: bo
                 <details className="quote nodrag nowheel">
                     <summary>Quote{sources.length > 1 ? `s (${sources.length})` : ""}</summary>
                     {sources.map((s, i) => (
-                        <blockquote key={i} title={s.quote_verified ? "found in the source" : "not found verbatim in the source"}>
+                        <blockquote key={i} data-tip={s.quote_verified ? "found in the source" : "not found verbatim in the source"}>
                             “{s.quote}”{!s.quote_verified && " ⚠"}
                             <cite>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.document}</a> : s.document}</cite>
                         </blockquote>
@@ -111,7 +111,7 @@ function CardBody({ data, selected, textRef }: { data: PassageData, selected: bo
                 </details>}
 
             {!sources.length && (data.sourceUrl
-                ? <a target="_blank" rel="noreferrer" href={data.sourceUrl} className="source nodrag" title={data.sourceUrl}>{data.document ?? data.title}</a>
+                ? <a target="_blank" rel="noreferrer" href={data.sourceUrl} className="source nodrag" data-tip={data.sourceUrl}>{data.document ?? data.title}</a>
                 : data.document && !verbatim && <span className="source">{data.document}</span>)}
 
             {data.notice && <div className="notice">{data.notice}</div>}

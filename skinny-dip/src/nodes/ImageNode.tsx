@@ -16,7 +16,7 @@ export function ImageNode({ id, data, selected, dragging }: NodeProps<ImageNodeT
         <>
             <NodeResizer isVisible={selected && !dragging} keepAspectRatio minWidth={80} minHeight={40} />
             <Handles />
-            <img className={`image-node${selected ? " selected" : ""}`} src={data.url} alt={data.title} title={tooltip} draggable={false} />
+            <img className={`image-node${selected ? " selected" : ""}`} src={data.url} alt={data.title} data-tip={tooltip} draggable={false} />
             <MovesToolbar id={id} moves={IMAGE_RELATIONS} pending={data.pending} />
         </>
     );

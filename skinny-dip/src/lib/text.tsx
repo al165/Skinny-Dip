@@ -34,7 +34,7 @@ export function withCitations(answer: string, sources: QuestionSource[], add: (s
         parts.push(<Fragment key={`t${last}`}>{answer.slice(last, m.index)}</Fragment>);
         parts.push(
             <button key={`c${m.index}`} className={`cite nodrag kind-${src.kind}`} onClick={() => add(src)}
-                title={`${src.title}${src.holder ? ` · ${src.holder.name}` : ""}${src.document ? ` · ${src.document}` : ""}\nClick to add it to the canvas`}>
+                data-tip={`${src.title}${src.holder ? ` · ${src.holder.name}` : ""}${src.document ? ` · ${src.document}` : ""}\nClick to add it to the canvas`}>
                 {m[1]}
             </button>);
         last = m.index + m[0].length;

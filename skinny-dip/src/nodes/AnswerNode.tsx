@@ -50,7 +50,7 @@ export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
                         <details className="quote nodrag nowheel">
                             <summary>Cited ({cited.length})</summary>
                             {cited.map(s => (
-                                <button key={s.id} className="cited-source" onClick={() => addCited(id, s)} title="Add it to the canvas">
+                                <button key={s.id} className="cited-source" onClick={() => addCited(id, s)} data-tip="Add it to the canvas">
                                     [{s.label}] {s.title}{s.holder ? ` (${s.holder.name})` : ""}
                                 </button>
                             ))}

@@ -29,7 +29,7 @@ export function Rotated({ deg, children }: { deg: number, children: ReactNode })
 
 export function RemoveButton({ id, title = "Remove from canvas" }: { id: string, title?: string }) {
     const removeNode = useGraph(s => s.removeNode);
-    return <button className="remove nodrag" title={title} onClick={() => removeNode(id)}>×</button>;
+    return <button className="remove nodrag" data-tip={title} aria-label={title} onClick={() => removeNode(id)}>×</button>;
 }
 
 /** The move buttons under a node; `children` adds extra buttons (Ask) at the end. */
@@ -42,7 +42,7 @@ export function MovesToolbar({ id, moves, pending, children }:
                 {moves.map(r => {
                     const style = RELATION_STYLE[r];
                     return (
-                        <button key={r} title={style.hint} disabled={!!pending} className={pending === r ? "pending" : ""}
+                        <button key={r} data-tip={style.hint} disabled={!!pending} className={pending === r ? "pending" : ""}
                             style={accent(style.colour)} onClick={() => expand(id, r)}>
                             {style.label}
                         </button>

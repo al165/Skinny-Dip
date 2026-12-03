@@ -30,7 +30,7 @@ function ColourMenu({ colour, onPick }: { colour: string, onPick: (colour: strin
         // preventDefault on mousedown keeps focus in the note's textarea (Safari never focuses buttons
         // on click, so relying on relatedTarget alone would read a click here as leaving the note).
         <div className="colour-menu" ref={ref} onMouseDown={e => e.preventDefault()}>
-            <button className="colour-toggle" title="Text colour" aria-haspopup="true" aria-expanded={open}
+            <button className="colour-toggle" data-tip="Text colour" aria-label="Text colour" aria-haspopup="true" aria-expanded={open}
                 onClick={() => setOpen(o => !o)}>
                 <span className="swatch" style={{ background: colour }} />
                 <span className="caret">▾</span>
@@ -39,7 +39,7 @@ function ColourMenu({ colour, onPick }: { colour: string, onPick: (colour: strin
                 <div className="colour-options" role="menu">
                     {NOTE_COLOURS.map(c => (
                         <button key={c} role="menuitem" className={`swatch${c === colour ? " active" : ""}`}
-                            style={{ background: c }} title={c}
+                            style={{ background: c }} data-tip={c} aria-label={c}
                             onClick={() => { onPick(c); setOpen(false); }} />
                     ))}
                 </div>
@@ -89,7 +89,7 @@ export function NoteNode({ id, selected, dragging, data }: NodeProps<NoteNodeTyp
             <NodeToolbar position={Position.Top} align="start">
                 <div className="note-toolbar nodrag" ref={toolbarRef} onBlur={onFocusLeave}>
                     <ColourMenu colour={data.colour} onPick={colour => updateNote(id, { colour })} />
-                    <select className="size" title="Text size" value={fontSize}
+                    <select className="size" data-tip="Text size" aria-label="Text size" value={fontSize}
                         onChange={e => {
                             updateNote(id, { fontSize: Number(e.target.value) });
                             textRef.current?.focus({ preventScroll: true }); // carry on typing
@@ -97,9 +97,9 @@ export function NoteNode({ id, selected, dragging, data }: NodeProps<NoteNodeTyp
                         {NOTE_FONT_SIZES.map(s => <option key={s} value={s}>{s}px</option>)}
                     </select>
                     {/* preventDefault on mousedown keeps focus (and the caret) in the textarea */}
-                    <button className={`style-toggle bold${data.bold ? " active" : ""}`} title="Bold (Ctrl+B)" aria-pressed={!!data.bold}
+                    <button className={`style-toggle bold${data.bold ? " active" : ""}`} data-tip="Bold (Ctrl+B)" aria-pressed={!!data.bold}
                         onMouseDown={e => e.preventDefault()} onClick={() => updateNote(id, { bold: !data.bold })}>B</button>
-                    <button className={`style-toggle italic${data.italic ? " active" : ""}`} title="Italic (Ctrl+I)" aria-pressed={!!data.italic}
+                    <button className={`style-toggle italic${data.italic ? " active" : ""}`} data-tip="Italic (Ctrl+I)" aria-pressed={!!data.italic}
                         onMouseDown={e => e.preventDefault()} onClick={() => updateNote(id, { italic: !data.italic })}>I</button>
                     <RemoveButton id={id} title="Delete note" />
                 </div>

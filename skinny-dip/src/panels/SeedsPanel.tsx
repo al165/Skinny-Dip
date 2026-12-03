@@ -23,7 +23,7 @@ export function SeedsPanel() {
 
     return (
         <Panel position="top-left" className="nowheel">
-            <div className="main-title" onClick={() => setOpen(!open)} title={open ? "Collapse the panel" : "Expand the panel"}>
+            <div className="main-title" onClick={() => setOpen(!open)} data-tip={open ? "Collapse the panel" : "Expand the panel"}>
                 Skinny Dip
             </div>
             {open &&
@@ -110,13 +110,13 @@ function SeedList() {
             </div>
             <div className="seed-list">
                 {shown.map(item => item.role === "image" ? (
-                    <div key={item.id} className="seed seed-image" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} title={item.text}>
+                    <div key={item.id} className="seed seed-image" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} data-tip={item.text}>
                         <img src={item.url ?? undefined} alt={item.title} loading="lazy" draggable={false} />
                         <div className="seed-title">{item.title}</div>
                         {item.credit && <div className="seed-credit">{item.credit}</div>}
                     </div>
                 ) : (
-                    <div key={item.id} className="seed" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} title={item.text}>
+                    <div key={item.id} className="seed" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} data-tip={item.text}>
                         <div className="seed-text">{item.title}</div>
                     </div>
                 ))}

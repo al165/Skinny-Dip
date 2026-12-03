@@ -9,7 +9,7 @@ export function ResultCard({ result: r, className = "", label, state, disabled, 
     disabled?: boolean, onClick: () => void, thumb?: ReactNode, credit?: ReactNode,
 }) {
     return (
-        <button className={`result ${className}`} onClick={onClick} title={r.why} disabled={disabled}>
+        <button className={`result ${className}`} onClick={onClick} data-tip={r.why} disabled={disabled}>
             <div className="result-meta">
                 <span>{label && `${label} · `}{r.kind}{r.role && ` · ${r.role}`}{r.holder && ` · ${r.holder.name}`}</span>
                 <span>{state}</span>

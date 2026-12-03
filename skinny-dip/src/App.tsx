@@ -6,6 +6,7 @@ import type { Item } from "./api";
 import { RelationEdge } from "./edges/RelationEdge";
 import { AnswerNode } from "./nodes/AnswerNode";
 import { useCanvasCentre } from "./lib/hooks";
+import { Tooltips } from "./lib/Tooltip";
 import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { PassageNode } from "./nodes/PassageNode";
@@ -85,8 +86,8 @@ function Canvas() {
             <SeedsPanel />
             <ResultsPanel />
             <Panel id="canvas-buttons" position="top-right">
-                {nodes.length > 0 && <button className="clear" onClick={clear} title="Clear the canvas">clear</button>}
-                <button className="note" draggable onDragStart={onDragNoteStart} onClick={onClickNote} title="Click or drag to add a text note">+ note</button>
+                {nodes.length > 0 && <button className="clear" onClick={clear} data-tip="Clear the canvas">clear</button>}
+                <button className="note" draggable onDragStart={onDragNoteStart} onClick={onClickNote} data-tip="Click or drag to add a text note">+ note</button>
             </Panel>
         </ReactFlow>
     );
@@ -98,6 +99,7 @@ export default function App() {
             <ReactFlowProvider>
                 <Canvas />
             </ReactFlowProvider>
+            <Tooltips openDelay={500} closeDelay={100} skipDelay={400} placement="bottom" />
         </div>
     );
 }

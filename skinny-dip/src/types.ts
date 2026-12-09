@@ -2,7 +2,7 @@
 // API shapes (what the server returns) live in api.ts.
 import type { Edge, Node } from "@xyflow/react";
 
-import type { ImageRelation, Item, Kind, PassageRelation, Provenance, QuestionSource, Source, Holder } from "./api";
+import type { ImageRelation, Item, Kind, PassageRelation, Provenance, AskSource, Source, Holder } from "./api";
 
 /** Everything an edge can stand for: the API moves, plus three links made on the canvas:
  *  "answer" (card or corpus question → its answer), "cites" (answer → a source it cited) and
@@ -11,7 +11,7 @@ export type Relation = PassageRelation | ImageRelation | "answer" | "cites" | "d
 
 // --- nodes -------------------------------------------------------------------------------
 
-/** A DIP node (argument, issue, theme, holder or passage) as a card. */
+/** A DIP node (argument, question, theme, holder or passage) as a card. */
 export type PassageData = {
     dipId: string,
     kind: Kind,
@@ -34,17 +34,17 @@ export type PassageData = {
     /** Last problem when expanding (empty results, offline fallback, server error). */
     notice?: string | null,
 };
-/** The node types a DIP card can be: one each for themes, issues and arguments (type from the kind,
- *  `cardType`), "description" for the card a theme or issue title card opens, and "passage" for the rest
- *  (verbatim passages and holders). Themes and issues are title cards; the others are shown whole. */
-export type CardType = "theme" | "issue" | "argument" | "description" | "passage";
+/** The node types a DIP card can be: one each for themes, questions and arguments (type from the kind,
+ *  `cardType`), "description" for the card a theme or question title card opens, and "passage" for the rest
+ *  (verbatim passages and holders). Themes and questions are title cards; the others are shown whole. */
+export type CardType = "theme" | "question" | "argument" | "description" | "passage";
 export type PassageNode = Node<PassageData, CardType>;
 
-const CARD_TYPES: ReadonlySet<string> = new Set<CardType>(["theme", "issue", "argument", "description", "passage"]);
+const CARD_TYPES: ReadonlySet<string> = new Set<CardType>(["theme", "question", "argument", "description", "passage"]);
 
 /** The node type for a card of `kind` (its title card, for the kinds that have one). */
 export const cardType = (kind: Kind): CardType =>
-    kind === "theme" || kind === "issue" || kind === "argument" ? kind : "passage";
+    kind === "theme" || kind === "question" || kind === "argument" ? kind : "passage";
 
 /** A free text note, added from the "+ note" button. */
 export type NoteData = {
@@ -59,16 +59,16 @@ export type NoteData = {
 export type NoteNode = Node<NoteData, "note">;
 
 /** A question asked about the whole corpus: the root its answer stems from. */
-export type QuestionData = {
+export type AskData = {
     question: string,
     rotation: number,
 };
-export type QuestionNode = Node<QuestionData, "question">;
+export type AskNode = Node<AskData, "ask">;
 
 /** draft: the question box is open; loading: asked, waiting; ready: answered; error: the ask failed (box reopens). */
 export type AnswerStatus = "draft" | "loading" | "ready" | "error";
 
-/** An LLM answer, linked from the card (or question node) it answers; its citations add sources linked from it.
+/** An LLM answer, linked from the card (or ask node) it answers; its citations add sources linked from it.
  *  It's placed as soon as Ask is clicked, as a draft holding the question box; the answer fills it in. */
 export type AnswerData = {
     status: AnswerStatus,
@@ -80,7 +80,7 @@ export type AnswerData = {
     selection: string | null,
     answer: string,
     found: boolean,
-    sources: QuestionSource[],
+    sources: AskSource[],
     model: string,
     rotation: number,
 };
@@ -103,11 +103,11 @@ export type ImageData = {
 };
 export type ImageNode = Node<ImageData, "image">;
 
-export type NodeType = PassageNode | NoteNode | ImageNode | QuestionNode | AnswerNode;
+export type NodeType = PassageNode | NoteNode | ImageNode | AskNode | AnswerNode;
 
 // Type guards. `n.type === "passage"` narrows under TS 7 (tsc -b) but not under TS 6 (vtsls in the editor),
 // because xyflow's Node is an intersection with a conditional type. Guards narrow on both.
-/** Any DIP card (theme, issue, argument, holder or passage), whichever node type draws it. */
+/** Any DIP card (theme, question, argument, holder or passage), whichever node type draws it. */
 export const isPassage = (n: NodeType): n is PassageNode => CARD_TYPES.has(n.type);
 export const isNote = (n: NodeType): n is NoteNode => n.type === "note";
 export const isImage = (n: NodeType): n is ImageNode => n.type === "image";

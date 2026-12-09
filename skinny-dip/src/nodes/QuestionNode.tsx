@@ -1,17 +1,9 @@
 import type { NodeProps } from "@xyflow/react";
 
-import type { QuestionNode as QuestionNodeType } from "../types";
-import { Handles, RemoveButton, Rotated } from "./parts";
+import type { PassageNode as CardNodeType } from "../types";
+import { Card } from "./Card";
 
-/** A question about the whole corpus: the seed its answer stems from. */
-export function QuestionNode({ id, data, selected }: NodeProps<QuestionNodeType>) {
-    return (
-        <Rotated deg={data.rotation}>
-            <div className={`passage-node seed kind-question${selected ? " selected" : ""}`}>
-                <Handles />
-                {selected && <RemoveButton id={id} />}
-                <p className="text">{data.question}</p>
-            </div>
-        </Rotated>
-    );
+/** A question as a title card, with a smaller heading than a theme's; + opens its description. Styled by `.question-node` in index.css. */
+export function QuestionNode(props: NodeProps<CardNodeType>) {
+    return <Card {...props} className="question-node" titleTag="h3" layout="title" />;
 }

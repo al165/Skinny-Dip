@@ -90,7 +90,7 @@
       <button id="save" class="primary" disabled>Save</button>
     </div>
     <div id="status"></div>
-    <div class="panes" id="panes"><p class="empty">Pick a page on the left. Issue pages hold a question, the state of the debate, its arguments and its tensions; theme pages group issues; holder pages say who someone is and which names they cover. Saving applies your edits at once and rewrites the affected pages.</p></div>
+    <div class="panes" id="panes"><p class="empty">Pick a page on the left. Question pages hold a question, the state of the debate, its arguments and its tensions; theme pages group questions; holder pages say who someone is and which names they cover. Saving applies your edits at once and rewrites the affected pages.</p></div>
   </section>
 </main>
 
@@ -121,7 +121,7 @@ async function api(path, opts = {}) {
 function inline(s) {
   return esc(s)
     .replace(/\[\[arg:([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, `<code class="chunk" title="argument $1">arg</code>`)
-    .replace(/\[\[(issue|theme):([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, (m, kind, id, label) => {
+    .replace(/\[\[(question|theme):([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, (m, kind, id, label) => {
       const p = pages.find(x => x.id === id);
       return p ? `<a href="#${p.kind}/${esc(p.name)}">${esc(label || p.title)}</a>` : `<span title="no page for ${esc(id)}">${esc(label || id)}</span>`;
     })
@@ -170,9 +170,9 @@ function render(md) {
 }
 
 // --- page list ------------------------------------------------------------------------
-const SECTIONS = [["page", "Overview"], ["themes", "Themes"], ["issues", "Issues"], ["holders", "Holders"],
+const SECTIONS = [["page", "Overview"], ["themes", "Themes"], ["questions", "Questions"], ["holders", "Holders"],
                   ["sources", "Sources"], ["images", "Images"]];
-const OPEN_DEFAULT = ["page", "themes", "issues"];  // the long lists (holders, sources, images) start folded
+const OPEN_DEFAULT = ["page", "themes", "questions"];  // the long lists (holders, sources, images) start folded
 function openSections() {
   try { return new Set(JSON.parse(store.get("dipa-editor-open") || "null") || OPEN_DEFAULT); }
   catch { return new Set(OPEN_DEFAULT); }
@@ -235,12 +235,12 @@ async function openPage(kind, name) {
   preview();
   setView(store.get("dip-editor-view") || "split");
   setDirty(false);
-  status(meta?.readonly ? "Generated page: read only. Edit the issue, theme or holder pages it links to."
+  status(meta?.readonly ? "Generated page: read only. Edit the question, theme or holder pages it links to."
     : kind === "images" ? "Image page: edit the description, subjects and metaphors (\"- keyword: gloss\"); always keep the credit. Saving re-embeds the library."
     : kind === "sources" ? "Source page: change title, url or author to change how this document is named and linked everywhere (extraction is not rerun)."
     : kind === "holders" ? "Holder page: edit name, type, description; add another page's keys to merge that holder into this one. The arguments list is generated."
     : meta?.locked ? "Frozen: stage 9 leaves this page exactly as it is."
-                   : "Edits are kept through rebuilds. Move [[arg:…]] lines between issue pages to move arguments.");
+                   : "Edits are kept through rebuilds. Move [[arg:…]] lines between question pages to move arguments.");
   $("#src").readOnly = !!meta?.readonly;
 }
 
@@ -303,7 +303,7 @@ window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); 
 window.addEventListener("hashchange", route);
 
 function route() {
-  const m = location.hash.match(/^#(page|themes|issues|holders|sources|images)\/(.+)$/);
+  const m = location.hash.match(/^#(page|themes|questions|holders|sources|images)\/(.+)$/);
   if (m) openPage(m[1], decodeURIComponent(m[2]));
   renderList();
 }

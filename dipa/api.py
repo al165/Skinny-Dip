@@ -3,7 +3,7 @@
     uvicorn dipa.api:app --port 8001          (API docs at /docs)
 
 Same endpoint names and result shape as dip-memory (so skinny-dip works with small changes),
-on arguments instead of passages. Node ids are strings: "a…" argument, "i…" issue, "t…" theme,
+on arguments instead of passages. Node ids are strings: "a…" argument, "i…" question, "t…" theme,
 "p<n>" passage, "h:<slug>" holder.
 
 Every result carries `provenance`: "llm" (a summary written by the model), "manual" (edited by a
@@ -14,8 +14,8 @@ Moves (GET /{move}?node_id=…&k=…):
   neighbours      similar arguments, spread across holders and documents (MMR)
   counter         outgoing CONTRADICTS, other documents first
   evidence        incoming SUPPORTS and EXAMPLE_OF
-  zoom-in         incoming ELABORATES / EXAMPLE_OF; issue -> its arguments; theme -> its issues
-  zoom-out        outgoing ELABORATES / EXAMPLE_OF, then the issue, then the theme
+  zoom-in         incoming ELABORATES / EXAMPLE_OF; question -> its arguments; theme -> its questions
+  zoom-out        outgoing ELABORATES / EXAMPLE_OF, then the question, then the theme
   shared-with     the same view held by other holders (SHARED_WITH)
   sources         the passages an argument was extracted from (verbatim, quote offsets)
   arguments-here  the arguments extracted from a passage
@@ -72,7 +72,7 @@ app.router.on_startup.append(_check_database)  # at server start, not on import 
 
 DEFAULT_K = 8
 PER_HOLDER = 2
-KINDS = ("argument", "issue", "theme", "holder", "passage")
+KINDS = ("argument", "question", "theme", "holder", "passage")
 
 
 def get_conn():
@@ -101,7 +101,7 @@ def _sources(conn, arg_id: str) -> list[dict]:
 
 
 def node_out(conn, row, score: float | None = None, why: str | None = None) -> dict:
-    """Any node (argument, issue, theme) as a result dict."""
+    """Any node (argument, question, theme) as a result dict."""
     out = {"type": "node", "id": row["id"], "kind": row["kind"], "level": row["level"], "title": row["title"],
            "text": row["summary"], "abstraction": row["abstraction"], "parent_id": row["parent_id"],
            "provenance": "manual" if row["origin"] == "manual" else "llm", "model": row["model"],
@@ -262,7 +262,7 @@ def move_neighbours(conn, kind, row, k):
     if kind == "passage":
         return move_arguments_here(conn, kind, row, k)
     if kind == "holder":
-        raise ValueError("neighbours works on arguments, issues, themes and passages")
+        raise ValueError("neighbours works on arguments, questions, themes and passages")
     rows = conn.execute("SELECT * FROM nodes WHERE kind=? AND summary IS NOT NULL ORDER BY id", (row["kind"],)).fetchall()
     texts = [holder_free(r["summary_tpl"], r["title"]) if r["kind"] == "argument" else _search_text(r) for r in rows]
     vecs = db.embed_cached(conn, texts)
@@ -318,9 +318,9 @@ def move_evidence(conn, kind, row, k):
 def move_zoom_in(conn, kind, row, k):
     if kind == "argument":
         return _incoming(conn, row, ("ELABORATES", "EXAMPLE_OF"), k, order_by_abstraction=True)
-    if kind in ("issue", "theme"):
+    if kind in ("question", "theme"):
         kids = conn.execute("SELECT * FROM nodes WHERE parent_id=? ORDER BY abstraction DESC, id", (row["id"],)).fetchall()
-        if kind == "issue":  # one argument per holder first, so the debate's sides show up early
+        if kind == "question":  # one argument per holder first, so the debate's sides show up early
             seen, first, rest = set(), [], []
             for r in kids:
                 (rest if r["holder_id"] in seen else first).append(r)
@@ -329,14 +329,14 @@ def move_zoom_in(conn, kind, row, k):
         return [node_out(conn, r, None, f"part of this {kind}") for r in kids[:k]]
     if kind == "holder":
         return move_holder(conn, kind, row, k)
-    raise ValueError("zoom-in works on arguments, issues, themes and holders")
+    raise ValueError("zoom-in works on arguments, questions, themes and holders")
 
 
 def move_zoom_out(conn, kind, row, k):
     if kind == "passage":
         return move_arguments_here(conn, kind, row, k)
-    if kind not in ("argument", "issue"):
-        raise ValueError("zoom-out works on arguments, issues and passages")
+    if kind not in ("argument", "question"):
+        raise ValueError("zoom-out works on arguments, questions and passages")
     out = []
     if kind == "argument":
         for r in conn.execute("SELECT n.*, e.weight w, e.type t, e.evidence_json ev FROM edges e JOIN nodes n ON n.id=e.dst "
@@ -398,11 +398,11 @@ def move_holder(conn, kind, row, k):
 def _anchor_text(kind, row) -> str:
     if kind == "argument":
         return holder_free(row["summary_tpl"], row["title"])
-    if kind in ("issue", "theme"):
+    if kind in ("question", "theme"):
         return _search_text(row)
     if kind == "passage":
         return row["text"]
-    raise ValueError("images works on arguments, issues, themes and passages")
+    raise ValueError("images works on arguments, questions, themes and passages")
 
 
 def _arg_texts(conn) -> list[str]:
@@ -460,14 +460,14 @@ for _name in MOVES:
     app.get(f"/{_name}", summary=_name)(_endpoint(_name))
 
 
-# --- question (RAG over the wiki tree, arguments and passages) ------------------------------
-# POST /question {question, node_id?, selection?, k?}. Material, labelled for the prompt:
-#   the card asked about (and what it links to), issues/themes (the wiki tree, with manual edits),
+# --- ask (RAG over the wiki tree, arguments and passages) -----------------------------------
+# POST /ask {question, node_id?, selection?, k?}. Material, labelled for the prompt:
+#   the card asked about (and what it links to), questions/themes (the wiki tree, with manual edits),
 #   arguments (hybrid search, spread across holders), passages (sources of those arguments, then
-#   the nearest passages by embedding). Labels are short ([A1], [P2], [I1], [T1]), never row ids;
+#   the nearest passages by embedding). Labels are short ([A1], [P2], [Q1], [T1]), never row ids;
 #   the answer's labels are checked against the material and mapped back to node ids.
 
-QUESTION_PROMPT = """You answer a reader's question about a corpus of documents, using ONLY the labelled material below.
+ASK_PROMPT = """You answer a reader's question about a corpus of documents, using ONLY the labelled material below.
 
 Rules:
 - Back every statement with the label of the material it comes from, in square brackets: [A2], or [A2][P4] for several.
@@ -477,8 +477,8 @@ Rules:
 - Answer in 2-6 sentences of plain prose.
 - The answer is read as it is, by the reader: write only the answer itself. Do not restate the question, describe the material, plan, or explain how you checked it; no notes about the found field.
 {focus}
-ISSUES AND THEMES (questions the corpus debates, with a summary of the debate):
-{issues}
+QUESTIONS AND THEMES (questions the corpus debates, with a summary of the debate):
+{questions}
 
 ARGUMENTS (views, each with who holds it):
 {arguments}
@@ -492,9 +492,9 @@ QUESTION: {question}{retry}"""
 # through the material..."), occasionally for thousands of words. Answers are capped, checked for that
 # (and for a bare "No"), and asked once more with RETRY_NOTE if they fail; the retry is a different
 # prompt, so it's cached apart. (qwen3's "/no_think" switch was tried: it made the 4B model reply "No".)
-QUESTION_MAX_TOKENS = 700  # 2-6 cited sentences fit easily
-QUESTION_MAX_CHARS = 2000
-QUESTION_MIN_CHARS = 30
+ASK_MAX_TOKENS = 700  # 2-6 cited sentences fit easily
+ASK_MAX_CHARS = 2000
+ASK_MIN_CHARS = 30
 RETRY_NOTE = ("\n\nIMPORTANT: a previous answer to this described its reasoning instead of answering. "
               "Reply with the final answer only: 2-6 sentences addressed to the reader.")
 REASONING = re.compile(
@@ -510,34 +510,34 @@ FOUND_NOTE = re.compile(r"\s*\bfound\s*[:=]\s*(true|false)\b\.?\s*$", re.I)  # "
 def _looks_like_reasoning(answer: str) -> bool:
     """True for an answer to ask again: the model's reasoning, too long, or too short to say anything."""
     n = len(answer.strip())
-    return n > QUESTION_MAX_CHARS or n < QUESTION_MIN_CHARS or bool(REASONING.search(answer))
+    return n > ASK_MAX_CHARS or n < ASK_MIN_CHARS or bool(REASONING.search(answer))
 
 
 def _ask_answer(conn, ask, prompt_for) -> tuple[dict, float, bool]:
     """Ask the question; if the answer runs over the cap or reads like the model's reasoning, ask
     once more with RETRY_NOTE. A second failure is returned as it is (or raises, at the cap)."""
     try:
-        out, secs, cached = ask(conn, "question", prompt_for(""), ANSWER_SCHEMA,
-                                temperature=0.2, max_tokens=QUESTION_MAX_TOKENS)
+        out, secs, cached = ask(conn, "ask", prompt_for(""), ANSWER_SCHEMA,
+                                temperature=0.2, max_tokens=ASK_MAX_TOKENS)
         if not _looks_like_reasoning(out["answer"]):
             return out, secs, cached
     except llm.LLMError as e:
         if "token cap" not in str(e):
             raise
         secs = 0.0
-    out, secs2, cached2 = ask(conn, "question", prompt_for(RETRY_NOTE), ANSWER_SCHEMA,
-                              temperature=0.2, max_tokens=QUESTION_MAX_TOKENS)
+    out, secs2, cached2 = ask(conn, "ask", prompt_for(RETRY_NOTE), ANSWER_SCHEMA,
+                              temperature=0.2, max_tokens=ASK_MAX_TOKENS)
     return out, secs + secs2, cached2
 
 ANSWER_SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}, "found": {"type": "boolean"}},
                  "required": ["answer", "found"]}
 
-QUESTION_BUDGET = 14000  # characters of material: with the prompt and answer, inside LLM_NUM_CTX=8192
-QUESTION_PASSAGE_CHARS = 900
-LABEL_PREFIX = {"argument": "A", "passage": "P", "issue": "I", "theme": "T", "holder": "H"}
+ASK_BUDGET = 14000  # characters of material: with the prompt and answer, inside LLM_NUM_CTX=8192
+ASK_PASSAGE_CHARS = 900
+LABEL_PREFIX = {"argument": "A", "passage": "P", "question": "Q", "theme": "T", "holder": "H"}
 
 
-class QuestionIn(BaseModel):
+class AskIn(BaseModel):
     question: str
     node_id: str | None = None
     selection: str | None = None
@@ -557,7 +557,7 @@ def _nearest_passages(conn, query: str, k: int) -> list[int]:
 
 
 class _Material:
-    """Labelled material for the prompt, within QUESTION_BUDGET characters."""
+    """Labelled material for the prompt, within ASK_BUDGET characters."""
 
     def __init__(self):
         self.by_id: dict[str, dict] = {}  # node id -> {label, kind, line, result}
@@ -567,7 +567,7 @@ class _Material:
     def add(self, kind: str, node_id: str, line: str, result: dict) -> str | None:
         if node_id in self.by_id:
             return self.by_id[node_id]["label"]
-        if self.size + len(line) > QUESTION_BUDGET:
+        if self.size + len(line) > ASK_BUDGET:
             return None
         self.counts[kind] += 1
         label = f"{LABEL_PREFIX[kind]}{self.counts[kind]}"
@@ -590,7 +590,7 @@ VOICE_WORD = {"argued": "argued in", "conceded": "conceded in", "reported": "rep
 
 
 def _passage_line(r: dict) -> str:
-    text = r["text"] if len(r["text"]) <= QUESTION_PASSAGE_CHARS else r["text"][:QUESTION_PASSAGE_CHARS] + " [...]"
+    text = r["text"] if len(r["text"]) <= ASK_PASSAGE_CHARS else r["text"][:ASK_PASSAGE_CHARS] + " [...]"
     return f"From \"{r['document']}\": \"{text}\""
 
 
@@ -619,9 +619,9 @@ def _focus(conn, mat: _Material, kind: str, row, selection: str | None) -> str:
         related += move_sources(conn, kind, row, 2)
     elif kind == "passage":
         related += move_arguments_here(conn, kind, row, 5)
-    elif kind in ("issue", "theme"):
+    elif kind in ("question", "theme"):
         related += move_zoom_in(conn, kind, row, 6)
-        related += move_zoom_out(conn, kind, row, 2) if kind == "issue" else []
+        related += move_zoom_out(conn, kind, row, 2) if kind == "question" else []
     elif kind == "holder":
         related += move_holder(conn, kind, row, 6)
     for r in related:
@@ -652,7 +652,7 @@ def _clean_citations(answer: str, labels: dict[str, str]) -> tuple[str, list[str
     return re.sub(r"\s+([.,;])", r"\1", text).strip(), cited
 
 
-def answer_question(conn, question: str, node_id: str | None, selection: str | None, k: int) -> dict:
+def answer_ask(conn, question: str, node_id: str | None, selection: str | None, k: int) -> dict:
     from dipa.ingest.common import ask
     question = question.strip()
     if not question:
@@ -666,8 +666,8 @@ def answer_question(conn, question: str, node_id: str | None, selection: str | N
         a = _out(conn, kind, row)
         anchor = {"id": a["id"], "kind": a["kind"], "title": a["title"], "text": a["text"]}
     query = f"{question}\n{selection}" if selection else question
-    for r in search(conn, query, 3, ("issue", "theme")):
-        r["why"] = "issue or theme matching the question"
+    for r in search(conn, query, 3, ("question", "theme")):
+        r["why"] = "question or theme matching what was asked"
         _add_result(conn, mat, r)
     found_args = search(conn, query, k, ("argument",))
     for r in found_args:
@@ -688,9 +688,9 @@ def answer_question(conn, question: str, node_id: str | None, selection: str | N
         except NotFound:
             continue
 
-    material = dict(focus=focus, issues=mat.lines("issue", "theme"),
+    material = dict(focus=focus, questions=mat.lines("question", "theme"),
                     arguments=mat.lines("argument", "holder"), passages=mat.lines("passage"), question=question)
-    out, secs, cached = _ask_answer(conn, ask, lambda retry: QUESTION_PROMPT.format(**material, retry=retry))
+    out, secs, cached = _ask_answer(conn, ask, lambda retry: ASK_PROMPT.format(**material, retry=retry))
     labels = {m["label"]: nid for nid, m in mat.by_id.items()}
     answer, cited = _clean_citations(FOUND_NOTE.sub("", out["answer"]).strip(), labels)
     cited_ids = [labels[c] for c in cited]
@@ -699,18 +699,18 @@ def answer_question(conn, question: str, node_id: str | None, selection: str | N
         r = dict(m["result"], label=m["label"], cited=nid in cited_ids)
         sources.append(r)
     sources.sort(key=lambda r: (not r["cited"], cited_ids.index(r["id"]) if r["cited"] else 0))
-    return {"action": "question", "question": question, "selection": selection, "anchor": anchor,
+    return {"action": "ask", "question": question, "selection": selection, "anchor": anchor,
             "answer": answer, "found": bool(out["found"]) and bool(cited), "cited": cited_ids, "labels": labels,
             "sources": sources, "meta": {"seconds": round(secs, 1), "cached": cached, "model": config.LLM_MODEL,
                                          "material": dict(mat.counts)}}
 
 
-@app.post("/question")
-def question(body: QuestionIn, conn=Depends(get_conn)):
+@app.post("/ask")
+def ask_endpoint(body: AskIn, conn=Depends(get_conn)):
     """Ask the LLM a question, optionally about a card (node_id) and a part of its text (selection).
     The answer cites its material by label; `labels` maps each label to a node id."""
     try:
-        return answer_question(conn, body.question, body.node_id, body.selection, max(1, min(body.k, 20)))
+        return answer_ask(conn, body.question, body.node_id, body.selection, max(1, min(body.k, 20)))
     except NotFound as e:
         raise HTTPException(404, str(e)) from e
     except ValueError as e:
@@ -763,7 +763,7 @@ def get_node(node_id: str, conn=Depends(get_conn)):
     except NotFound as e:
         raise HTTPException(404, str(e)) from e
     out = _out(conn, kind, row)
-    if kind in ("argument", "issue", "theme"):
+    if kind in ("argument", "question", "theme"):
         out["edges"] = [dict(r) for r in conn.execute(
             "SELECT src, dst, type, weight, method FROM edges WHERE src=? OR dst=?", (node_id, node_id))]
     return out
@@ -771,9 +771,9 @@ def get_node(node_id: str, conn=Depends(get_conn)):
 
 @app.get("/search")
 def search_endpoint(q: str, k: int = 10, kind: str = "argument", conn=Depends(get_conn)):
-    kinds = tuple(x for x in kind.split(",") if x in ("argument", "issue", "theme"))
+    kinds = tuple(x for x in kind.split(",") if x in ("argument", "question", "theme"))
     if not kinds:
-        raise HTTPException(400, "kind: argument, issue and/or theme")
+        raise HTTPException(400, "kind: argument, question and/or theme")
     try:
         return search(conn, q, k, kinds)
     except llm.LLMError as e:
@@ -803,13 +803,13 @@ def holder_page(slug: str, conn=Depends(get_conn)):
 
 
 # --- wiki editor (dipa/static/editor.html) ------------------------------------------------
-# Pages: wiki/{themes,issues,holders}/*.md (editable) and index.md, unsorted.md, lint.md
+# Pages: wiki/{themes,questions,holders}/*.md (editable) and index.md, unsorted.md, lint.md
 # (kind "page"; unsorted is editable so lines can be cut from it, index and lint are generated).
 # Saving writes the file, then wiki.apply: sync the edits, rebuild what depends on them without
 # new LLM text, and rewrite the pages.
 
 READ_ONLY = {"index.md", "lint.md"}
-WIKI_KINDS = ("themes", "issues", "holders", "sources", "images", "page")
+WIKI_KINDS = ("themes", "questions", "holders", "sources", "images", "page")
 
 
 def _wiki_path(kind: str, name: str) -> Path:
@@ -843,7 +843,7 @@ def wiki_files():
     for name, title in (("index.md", "Debate map"), ("unsorted.md", "Unsorted arguments"), ("lint.md", "Things to check")):
         if (wiki.wiki_dir() / name).is_file():
             out.append({"kind": "page", "name": name, "title": title, "locked": False, "readonly": name in READ_ONLY})
-    for kind in ("themes", "issues", "holders", "sources", "images"):
+    for kind in ("themes", "questions", "holders", "sources", "images"):
         for p in wiki._pages(kind):
             text = p.read_text(encoding="utf-8")
             # image pages use dip-memory's plain "key: value" front matter (titles may contain colons)

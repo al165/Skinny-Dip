@@ -84,12 +84,12 @@ CREATE TABLE IF NOT EXISTS holders (
     item_id     INTEGER                   -- set for per-document holders (placeholder author, unspecified)
 );
 
--- Stage 5-6 (later 7): arguments, and later issues and themes. id is stable across rebuilds:
+-- Stage 5-6 (later 7): arguments, and later questions and themes. id is stable across rebuilds:
 -- for an argument, a hash of its mentions' (document sha, quote), so wiki edits keyed by it survive.
 CREATE TABLE IF NOT EXISTS nodes (
     id          TEXT PRIMARY KEY,
-    kind        TEXT NOT NULL,            -- argument | issue | theme
-    level       INTEGER NOT NULL,         -- 1 argument, 2 issue, 3 theme
+    kind        TEXT NOT NULL,            -- argument | question | theme
+    level       INTEGER NOT NULL,         -- 1 argument, 2 question, 3 theme
     parent_id   TEXT,
     holder_id   INTEGER REFERENCES holders(id),
     kind_of_view TEXT,                    -- argument: position | fact | example | recommendation | definition | question
@@ -122,7 +122,7 @@ CREATE INDEX IF NOT EXISTS edges_dst ON edges(dst, type);
 
 -- The wiki's state (dipa/wiki.py). The wiki pages are the source of truth for curation; these
 -- tables are what wiki_sync read from them, plus what each page showed when it was written.
--- Edited titles/summaries of issues and themes (target = node id).
+-- Edited titles/summaries of questions and themes (target = node id).
 CREATE TABLE IF NOT EXISTS overrides (
     target      TEXT NOT NULL,
     field       TEXT NOT NULL,            -- title | summary | notes
@@ -130,11 +130,11 @@ CREATE TABLE IF NOT EXISTS overrides (
     edited_at   TEXT DEFAULT (datetime('now')),
     PRIMARY KEY (target, field)
 );
--- Which issue an argument belongs to. auto = stage 7 (nearest issue); manual = moved in the wiki.
--- issue_id NULL = unsorted. Survives stage-5 rebuilds (argument ids are stable).
+-- Which question an argument belongs to. auto = stage 7 (nearest question); manual = moved in the wiki.
+-- question_id NULL = unsorted. Survives stage-5 rebuilds (argument ids are stable).
 CREATE TABLE IF NOT EXISTS placements (
     argument_id TEXT PRIMARY KEY,
-    issue_id    TEXT,
+    question_id TEXT,
     method      TEXT NOT NULL             -- auto | manual
 );
 -- Holder pages: each page claims holder keys ("name:emily m bender", "author-of:<file>",
@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS holder_rules (
     type        TEXT NOT NULL,
     description TEXT
 );
--- What a page listed when stage 9 last wrote it (kind: arg | tension | issue), so wiki_sync can
+-- What a page listed when stage 9 last wrote it (kind: arg | tension | question), so wiki_sync can
 -- tell a line the person deleted from one that is new since the page was written.
 CREATE TABLE IF NOT EXISTS wiki_written (
     page        TEXT NOT NULL,
@@ -209,7 +209,23 @@ def connect(path=None) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
     _add_columns(conn)
+    _rename_issues(conn)
     return conn
+
+
+def _rename_issues(conn):
+    """Databases made before "issues" were renamed "questions" (and the Ask feature's LLM task
+    from "question" to "ask"): renamed in place, cached answers kept. Node ids keep their "i" prefix.
+    The wiki's folders and links are renamed by wiki.migrate_pages."""
+    if "issue_id" not in {r[1] for r in conn.execute("PRAGMA table_info(placements)")}:
+        return
+    with tx(conn):
+        conn.execute("UPDATE llm_cache SET task='ask' WHERE task='question'")
+        conn.execute("UPDATE llm_cache SET task='question' WHERE task='issue'")
+        conn.execute("UPDATE nodes SET kind='question' WHERE kind='issue'")
+        conn.execute("ALTER TABLE placements RENAME COLUMN issue_id TO question_id")
+        conn.execute("UPDATE wiki_written SET kind='question' WHERE kind='issue'")
+        conn.execute("UPDATE wiki_written SET page='questions/' || substr(page, 8) WHERE page LIKE 'issues/%'")
 
 
 # Columns added after the first test databases were made: added in place, so old databases still open.

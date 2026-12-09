@@ -13,7 +13,7 @@ import { Handles, RemoveButton, Rotated } from "./parts";
  *  A question about a selection shows that selection above the node, marked as it is in the card. */
 export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
     const addCited = useGraph(s => s.addCited);
-    const submit = useGraph(s => s.submitQuestion);
+    const submit = useGraph(s => s.submitAsk);
     const updateAnswer = useGraph(s => s.updateAnswer);
     const removeNode = useGraph(s => s.removeNode);
     const editing = data.status === "draft" || data.status === "error";
@@ -38,7 +38,7 @@ export function AnswerNode({ id, data, selected }: NodeProps<AnswerNodeType>) {
                     />
                     : <h3 className="title">{data.question}</h3>}
 
-                {data.status === "loading" && <div className="ask-status">Reading the arguments, passages and issues…</div>}
+                {data.status === "loading" && <div className="ask-status">Reading the arguments, passages and questions…</div>}
 
                 {data.status === "ready" && <>
                     <p className={`text${selected ? " nowheel nodrag" : ""}`}>

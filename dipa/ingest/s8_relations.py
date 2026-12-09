@@ -2,7 +2,7 @@
 
 Candidates (unordered pairs):
   - each argument and its NEIGHBOURS nearest arguments (holder-free embeddings, as in stage 7);
-  - every pair of arguments with DIFFERENT holders inside the same issue: opposing views worded
+  - every pair of arguments with DIFFERENT holders inside the same question: opposing views worded
     differently are rarely nearest neighbours (dip-memory counter research, 2026-10-07).
 Each pair is oriented general -> specific (A = higher abstraction) and judged once by the LLM
 on summary + verbatim quote, with the digit probabilities read from the logprobs (dip-memory's
@@ -32,7 +32,7 @@ from dipa.ingest.s7_tree import holder_free
 NEIGHBOURS = 6
 COUNTER_THRESHOLD = 0.5
 TYPE_THRESHOLD = 0.5
-MAX_ISSUE_PAIRS = 120   # per issue, cross-holder pairs beyond this are left to the neighbour candidates
+MAX_QUESTION_PAIRS = 120   # per question, cross-holder pairs beyond this are left to the neighbour candidates
 
 SCHEMA = {"type": "object", "properties": {"relation": {"type": "integer", "minimum": 1, "maximum": 7}},
           "required": ["relation"]}
@@ -91,15 +91,15 @@ def candidates(conn):
         for y in np.argsort(-sims[x])[1:NEIGHBOURS + 1]:
             pairs.add(tuple(sorted((ids[x], ids[int(y)]))))
     n_knn = len(pairs)
-    by_issue = collections.defaultdict(list)
+    by_question = collections.defaultdict(list)
     for i in ids:
         if args[i]["parent_id"]:
-            by_issue[args[i]["parent_id"]].append(i)
+            by_question[args[i]["parent_id"]].append(i)
     pos = {i: k for k, i in enumerate(ids)}
-    for members in by_issue.values():
+    for members in by_question.values():
         cross = [(a, b) for k, a in enumerate(members) for b in members[k + 1:] if args[a]["hid"] != args[b]["hid"]]
         cross.sort(key=lambda p: -sims[pos[p[0]], pos[p[1]]])
-        pairs.update(tuple(sorted(p)) for p in cross[:MAX_ISSUE_PAIRS])
+        pairs.update(tuple(sorted(p)) for p in cross[:MAX_QUESTION_PAIRS])
     def orient(a, b):  # A = the more general view
         ka, kb = (args[a]["abstraction"] or 3, a), (args[b]["abstraction"] or 3, b)
         return (a, b) if ka >= kb else (b, a)
@@ -129,7 +129,7 @@ def run(conn):
         return
     rejected = {(r[0], r[1]) for r in conn.execute("SELECT src, dst FROM edges WHERE method='rejected'")}
     log(f"  relations: {len(jobs)} candidate pairs ({n_knn} nearest-neighbour, "
-        f"{len(jobs) - n_knn} more from shared issues) · {config.LLM_PARALLEL} at a time")
+        f"{len(jobs) - n_knn} more from shared questions) · {config.LLM_PARALLEL} at a time")
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=config.LLM_PARALLEL) as pool:
         results = list(pool.map(lambda p: _safe(conn, p), prompts))

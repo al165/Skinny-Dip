@@ -1,7 +1,7 @@
 # dip-args
 
 Argument-level corpus memory: documents → attributed mentions → holders and arguments (with LLM
-summaries) → issues/themes → typed relations → an editable wiki, an API and a canvas UI. Local
+summaries) → questions/themes → typed relations → an editable wiki, an API and a canvas UI. Local
 models only (Ollama qwen3:14b + embedding server). Package `dipa`. Full docs: `README.md`.
 Design: the proposal doc https://claude.ai/artifact/HeKPRjW7yLSiNyiTFQtt7k ("As built" section).
 
@@ -19,8 +19,8 @@ DIP_DATA_DIR=data-full uvicorn dipa.api:app --port 8001
 cd skinny-dip && DIP_API_TARGET=http://localhost:8001 npx vite --port 5174
 ```
 
-The canvas's Ask panel calls `POST /question` (RAG over the card, issues/themes, arguments and
-passages; answers cite short labels, mapped back to ids). Docs: README "Question".
+The canvas's Ask panel calls `POST /ask` (RAG over the card, questions/themes, arguments and
+passages; answers cite short labels, mapped back to ids). Docs: README "Ask".
 
 Builds: `data-full/` is current (14 SD documents, list in `data-full/sources.txt`). `data-test3/`,
 `-test4/` and `-test5/` are the three-document test builds (gold labels in
@@ -46,6 +46,10 @@ Builds: `data-full/` is current (14 SD documents, list in `data-full/sources.txt
   before trusting it.
 - **Wiki state:** `wiki_written` records what each page listed. Sync compares a page against
   that record, not against the database, so edges added later aren't read as deletions.
+- **Questions were called issues** until Dec 2026. Builds made before then are renamed on open
+  (`db._rename_issues`, `wiki.migrate_pages`). Node ids keep the `i` prefix, and stage 7's
+  prompt still says "issue" so its cache stays valid. The Ask feature is "ask" (`POST /ask`,
+  `AskNode`) so it doesn't clash with question nodes.
 - **Image pages** use plain `key: value` front matter (titles may contain colons). Parse them
   with `images.parse_page`, not YAML.
 
@@ -53,7 +57,7 @@ Builds: `data-full/` is current (14 SD documents, list in `data-full/sources.txt
 
 - Holders stay separate (same view, different holders → SHARED_WITH). Holder edits live only on
   holder pages in the wiki.
-- The LLM only appends: no rewriting of issue/theme/argument text after the first draft
+- The LLM only appends: no rewriting of question/theme/argument text after the first draft
   (`--recluster` / `--resummarise` only on request).
 - Passages may appear in the UI but are always marked verbatim; junk (contents, credits,
   references) is hidden.

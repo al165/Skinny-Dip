@@ -22,7 +22,7 @@ src/
   relations.ts         per-relation style: colour, label, handles, line/arrow style, placement
   store/graphs.ts      the zustand store: nodes, edges, seeds, move results, results/Ask panels
   store/build.ts       node and edge constructors, and the call behind each move
-  nodes/               PassageNode, AnswerNode, QuestionNode, ImageNode, NoteNode; parts.tsx is
+  nodes/               PassageNode, QuestionNode, AskNode, AnswerNode, ImageNode, NoteNode; parts.tsx is
                        shared pieces (handles, tilt, remove button, moves toolbar)
   edges/               RelationEdge, FloatingConnectionLine; floating.ts places edge ends on tilted cards
   panels/              SeedsPanel (seeds + corpus question), ResultsPanel, AskPanel, ResultCard
@@ -31,16 +31,16 @@ src/
 
 ## What's different from dip-memory's skinny-dip
 
-- **Seed tabs:** Themes, Issues, Arguments, Holders, Images (`panels/SeedsPanel.tsx`). The filter
+- **Seed tabs:** Themes, Questions, Arguments, Holders, Images (`panels/SeedsPanel.tsx`). The filter
   also matches holder names.
 - **Seeds:** a dropped seed is a title card; its **+** button adds a description card beside it
   (dotted edge). Both carry the same DIP node (ids `n<id>-title` / `n<id>-text`, see
   `lib/canvas.ts`), so moves and Ask work the same on either and share cached results.
-- **Node kinds:** argument, issue, theme, holder, passage, plus image nodes (`api.ts`). Ids are
+- **Node kinds:** argument, question, theme, holder, passage, plus image nodes (`api.ts`). Ids are
   strings (`a…`, `i…`, `t…`, `p<n>`, `h:<slug>`; images by slug).
 - **Moves per kind** (`MOVES` in `api.ts`; styles in `relations.ts`):
   - argument: Counter, Evidence, Neighbours, Zoom in/out, Shared with, Sources, Holder, Images
-  - issue: Zoom in/out, Neighbours, Images
+  - question: Zoom in/out, Neighbours, Images
   - theme: Zoom in, Neighbours, Images
   - holder: Holder
   - passage: Arguments here, Images
@@ -57,14 +57,14 @@ src/
 
 ## Ask (questions to the LLM)
 
-`panels/AskPanel.tsx`, state in `store/graphs.ts` (`ask`, `openAsk`, `submitQuestion`, `askCorpus`,
-`addCited`), API call `askQuestion` in `api.ts` (`POST /question`, see `../README.md`).
+`panels/AskPanel.tsx`, state in `store/graphs.ts` (`ask`, `openAsk`, `submitAsk`, `askCorpus`,
+`addCited`), API call `postAsk` in `api.ts` (`POST /ask`, see `../README.md`).
 
 - **Ask about a card:** every card's toolbar has an Ask button.
 - **Ask about a part of it:** a selected card's text can be selected (the text is `nodrag` while
   the card is selected); an "Ask about “…”" button appears above the card and the panel quotes
   the selection. The selection is read from `selectionchange`, only inside that card's text.
-- **Ask the whole corpus:** the box at the top of the seeds panel. The question becomes a question
+- **Ask the whole corpus:** the box at the top of the seeds panel. The question becomes an ask
   node in the middle of the screen, with its answer below it.
 - **The answer** goes on the canvas as an answer node, linked from the card by an **Answer** edge
   (up and to the left). Its citation chips (`[A2]` …) add that source, linked by a **Cites** edge.

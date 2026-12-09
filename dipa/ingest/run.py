@@ -60,8 +60,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sources", nargs="*")
     ap.add_argument("--stages", default="1,2,3,4,5,6,7,8,9,10")
-    ap.add_argument("--recluster", action="store_true", help="stage 7: rebuild the issue/theme tree from scratch "
-                                                              "(drops manual placements and edited issue texts)")
+    ap.add_argument("--recluster", action="store_true", help="stage 7: rebuild the question/theme tree from scratch "
+                                                              "(drops manual placements and edited question texts)")
     ap.add_argument("--resummarise", action="store_true", help="stage 6: rewrite every argument summary "
                                                                "(default: only arguments without one)")
     ap.add_argument("--reset", action="store_true", help="delete the database (keeps nothing, not even the LLM cache)")
@@ -124,7 +124,7 @@ def main():
         log("== corpus: stage 6 (summaries)")
         s6_summarise.run(conn, full=a.resummarise)
         log(f"  done in {fmt_secs(time.time() - t0)}")
-    for n, label, fn in ((7, "tree: issues, themes", lambda c: s7_tree.run(c, recluster=a.recluster)),
+    for n, label, fn in ((7, "tree: questions, themes", lambda c: s7_tree.run(c, recluster=a.recluster)),
                          (8, "relations", s8_relations.run), (9, "wiki", wiki.run), (10, "images", images.run)):
         if n in stages:
             t0 = time.time()

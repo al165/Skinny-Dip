@@ -5,31 +5,31 @@
     python -m dipa.wiki apply    # sync + rebuild holders/arguments + tree placement + write (no new LLM text)
 
 Pages (<DATA_DIR>/wiki/):
-  index.md                 themes -> issues, and the holders
-  themes/<slug>.md         a theme: title, summary, its issues
-  issues/<slug>.md         an issue: the question, state of the debate, its arguments, its tensions
+  index.md                 themes -> questions, and the holders
+  themes/<slug>.md         a theme: title, summary, its questions
+  questions/<slug>.md      a question: its title, state of the debate, its arguments, its tensions
   holders/<slug>.md        a holder: name, type, the keys it covers, description, its arguments
   sources/<file>.md        a source document: display title, URL and author, its summary
-  unsorted.md              arguments that fit no issue yet
-  lint.md                  things to check: unverified quotes, near-duplicate issues, key conflicts
+  unsorted.md              arguments that fit no question yet
+  lint.md                  things to check: unverified quotes, near-duplicate questions, key conflicts
 
 What an edit does (on sync):
-  title / summary (issue, theme)    stored in `overrides`, shown as "Summary · edited"
+  title / summary (question, theme) stored in `overrides`, shown as "Summary · edited"
   ## Notes (any page)               kept as written
-  an [[arg:…]] line added to an issue page          the argument moves to that issue (manual)
+  an [[arg:…]] line added to a question page        the argument moves to that question (manual)
   an [[arg:…]] line removed and on no other page    the argument becomes unsorted (manual)
   a line with two [[arg:…]] added under ## Tensions a manual CONTRADICTS edge
   a tension line deleted                            the edge is rejected: stage 8 never re-adds it
-  an [[issue:…]] line added to a theme page         the issue moves to that theme
+  a [[question:…]] line added to a theme page       the question moves to that theme
   holder page: name / type / description            the holder is renamed / retyped everywhere
   holder page: a key added to `keys:`               that holder merges into this one
   source page: title / url / author                 shown everywhere instead of the parsed ones
                                                     (extraction keeps the original title: no re-run)
   locked: true                                      stage 9 never rewrites the page
 
-The LLM only drafts: issue and theme texts once (stage 7 when the tree is built), argument
+The LLM only drafts: question and theme texts once (stage 7 when the tree is built), argument
 summaries once (stage 6 for new arguments). After that new arguments are appended to the
-nearest issue or to unsorted.md, and nothing a person wrote is replaced.
+nearest question or to unsorted.md, and nothing a person wrote is replaced.
 """
 import argparse
 import collections
@@ -44,14 +44,40 @@ from dipa import parse as parse_mod
 from dipa.ingest.common import log
 
 ARG = re.compile(r"\[\[arg:([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
-ISSUE = re.compile(r"\[\[issue:([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
+QUESTION = re.compile(r"\[\[question:([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
 FRONT = re.compile(r"^---\n(.*?)\n---\n?", re.S)
 VOICE = {"argued": "argued in", "conceded": "conceded in", "reported": "reported in",
          "endorsed": "endorsed in", "rejected": "rejected in"}
 
 
 def wiki_dir() -> Path:
-    return Path(config.WIKI_DIR)
+    root = Path(config.WIKI_DIR)
+    if (root / "issues").is_dir():
+        migrate_pages(root)
+    return root
+
+
+def migrate_pages(root: Path):
+    """Wikis written before "issues" were renamed "questions": move issues/ to questions/ and rewrite
+    what sync reads ([[issue:…]] links, `kind: issue`, "## Issues" headings) on every page, locked
+    ones too. The rest of a page's wording is updated the next time it is written. The database
+    side is renamed by db.connect."""
+    old, new = root / "issues", root / "questions"
+    new.mkdir(exist_ok=True)
+    for p in old.glob("*.md"):
+        if not (new / p.name).exists():
+            p.rename(new / p.name)
+    if not any(old.iterdir()):
+        old.rmdir()
+    pages = [p for p in root.rglob("*.md") if (root / "images") not in p.parents]
+    for p in pages:
+        text = p.read_text(encoding="utf-8")
+        out = text.replace("[[issue:", "[[question:").replace(" · issue: [[question:", " · question: [[question:")
+        out = re.sub(r"^kind: issue$", "kind: question", out, flags=re.M)
+        out = re.sub(r"^## Issues\b", "## Questions", out, flags=re.M)
+        if out != text:
+            p.write_text(out, encoding="utf-8")
+    log(f"  wiki: renamed issues to questions in {root}")
 
 
 def slugify(text: str, n: int = 60) -> str:
@@ -122,14 +148,14 @@ def override(conn, target: str, field: str) -> str | None:
 
 
 def apply_overrides(conn):
-    """Edited titles/summaries onto issue and theme nodes; issue -> theme moves; argument
+    """Edited titles/summaries onto question and theme nodes; question -> theme moves; argument
     placements onto parent_id. Called after stage 7 and after every sync."""
     for r in conn.execute("SELECT target, field, value FROM overrides WHERE field IN ('title','summary')").fetchall():
         if conn.execute("SELECT 1 FROM nodes WHERE id=?", (r[0],)).fetchone():
             conn.execute(f"UPDATE nodes SET {r[1]}=?, origin='manual' WHERE id=?", (r[2], r[0]))
     for r in conn.execute("SELECT target, value FROM overrides WHERE field='theme'").fetchall():
         if conn.execute("SELECT 1 FROM nodes WHERE id=? AND kind='theme'", (r[1],)).fetchone():
-            conn.execute("UPDATE nodes SET parent_id=? WHERE id=? AND kind='issue'", (r[1], r[0]))
+            conn.execute("UPDATE nodes SET parent_id=? WHERE id=? AND kind='question'", (r[1], r[0]))
     conn.execute("UPDATE items SET display_title=NULL, display_source=NULL, display_author=NULL")
     for item in conn.execute("SELECT id, path FROM items").fetchall():
         target = f"src:{parse_mod.source_name(item['path'])}"
@@ -138,8 +164,8 @@ def apply_overrides(conn):
             if v:
                 conn.execute(f"UPDATE items SET {col}=? WHERE id=?", (v, item["id"]))
     conn.execute("UPDATE nodes SET parent_id=NULL WHERE kind='argument'")
-    conn.execute("UPDATE nodes SET parent_id=(SELECT p.issue_id FROM placements p WHERE p.argument_id=nodes.id "
-                 "AND p.issue_id IN (SELECT id FROM nodes WHERE kind='issue')) WHERE kind='argument'")
+    conn.execute("UPDATE nodes SET parent_id=(SELECT p.question_id FROM placements p WHERE p.argument_id=nodes.id "
+                 "AND p.question_id IN (SELECT id FROM nodes WHERE kind='question')) WHERE kind='argument'")
     conn.commit()
 
 
@@ -154,7 +180,7 @@ def sync(conn) -> dict:
     changed = collections.Counter()
     if not wiki_dir().is_dir():
         return changed
-    issues = {f"issues/{p.name}": (p, parse(p.read_text(encoding="utf-8"))) for p in _pages("issues")}
+    questions = {f"questions/{p.name}": (p, parse(p.read_text(encoding="utf-8"))) for p in _pages("questions")}
     themes = {f"themes/{p.name}": (p, parse(p.read_text(encoding="utf-8"))) for p in _pages("themes")}
     holders = {f"holders/{p.name}": (p, parse(p.read_text(encoding="utf-8"))) for p in _pages("holders")}
     unsorted_path = wiki_dir() / "unsorted.md"
@@ -164,7 +190,7 @@ def sync(conn) -> dict:
     with db.tx(conn):
         # where every argument is listed now
         listed = collections.defaultdict(set)   # arg -> pages
-        for key, (_, pg) in issues.items():
+        for key, (_, pg) in questions.items():
             for line in _section(pg, "arguments"):
                 for a in ARG.findall(line):
                     listed[a].add(key)
@@ -173,7 +199,7 @@ def sync(conn) -> dict:
                 for a in ARG.findall(line):
                     listed[a].add("unsorted.md")
 
-        for key, (path, pg) in issues.items():
+        for key, (path, pg) in questions.items():
             iid = pg["front"].get("id")
             if iid not in node:
                 continue
@@ -207,8 +233,8 @@ def sync(conn) -> dict:
             if (_notes(pg) or None) != override(conn, tid, "notes"):
                 _set_override(conn, tid, "notes", _notes(pg) or None)
                 changed["notes"] += 1
-            now = {i for line in _section(pg, "issues") for i in ISSUE.findall(line) if i in node}
-            for i in now - _written(conn, key, "issue"):
+            now = {i for line in _section(pg, "questions") for i in QUESTION.findall(line) if i in node}
+            for i in now - _written(conn, key, "question"):
                 _set_override(conn, i, "theme", tid)
                 changed["theme"] += 1
 
@@ -301,25 +327,25 @@ def _sync_holders(conn, holders: dict) -> int:
 
 # --- write: database -> pages --------------------------------------------------------------
 
-def _arg_line(conn, a, holders, with_issue=False) -> str:
+def _arg_line(conn, a, holders, with_question=False) -> str:
     h = holders.get(a["holder_id"])
     rec = conn.execute("SELECT DISTINCT m.voice, coalesce(i.display_title, i.title) FROM argument_mentions am "
                        "JOIN mentions m ON m.id=am.mention_id "
                        "JOIN items i ON i.id=m.item_id WHERE am.argument_id=?", (a["id"],)).fetchall()
     where = "; ".join(f"{VOICE.get(r[0], r[0])} “{r[1][:50]}”" for r in rec)
     hl = f"[[holder:{_holder_page(h).removesuffix('.md')}|{h['name']}]]" if h else "?"
-    issue = ""
-    if with_issue and a["parent_id"]:
+    question = ""
+    if with_question and a["parent_id"]:
         q = conn.execute("SELECT title FROM nodes WHERE id=?", (a["parent_id"],)).fetchone()
-        issue = f" · issue: [[issue:{a['parent_id']}|{q[0] if q else a['parent_id']}]]" if q else ""
-    return f"- [[arg:{a['id']}]] **{a['title']}** — {a['summary']} _({hl} · {where}{issue})_"
+        question = f" · question: [[question:{a['parent_id']}|{q[0] if q else a['parent_id']}]]" if q else ""
+    return f"- [[arg:{a['id']}]] **{a['title']}** — {a['summary']} _({hl} · {where}{question})_"
 
 
 def _holder_page(h) -> str:
     return h["page"] or f"{h['slug']}.md"
 
 
-def _issue_page(conn, iid: str, title: str) -> str:
+def _question_page(conn, iid: str, title: str) -> str:
     known = conn.execute("SELECT page FROM wiki_written WHERE kind='node' AND key=?", (iid,)).fetchone()
     return known[0].split("/", 1)[1] if known else f"{slugify(title, 50)}-{iid[1:7]}.md"
 
@@ -332,19 +358,19 @@ def _record(conn, page: str, kind: str, keys):
 def write(conn) -> dict:
     """Write every page from the database. Locked pages are left as they are."""
     root = wiki_dir()
-    for d in ("issues", "themes", "holders"):
+    for d in ("questions", "themes", "holders"):
         (root / d).mkdir(parents=True, exist_ok=True)
     holders = {r["id"]: r for r in conn.execute("SELECT * FROM holders")}
     args = conn.execute("SELECT * FROM nodes WHERE kind='argument' AND summary IS NOT NULL ORDER BY id").fetchall()
-    by_issue = collections.defaultdict(list)
+    by_question = collections.defaultdict(list)
     for a in args:
-        by_issue[a["parent_id"]].append(a)
-    issues = conn.execute("SELECT * FROM nodes WHERE kind='issue' ORDER BY title").fetchall()
+        by_question[a["parent_id"]].append(a)
+    questions = conn.execute("SELECT * FROM nodes WHERE kind='question' ORDER BY title").fetchall()
     themes = conn.execute("SELECT * FROM nodes WHERE kind='theme' ORDER BY title").fetchall()
     counts = collections.Counter()
     keep = set()
 
-    issue_file = {i["id"]: _issue_page(conn, i["id"], i["title"]) for i in issues}
+    question_file = {i["id"]: _question_page(conn, i["id"], i["title"]) for i in questions}
     theme_file = {t["id"]: f"{slugify(t['title'], 50)}-{t['id'][1:7]}.md" for t in themes}
     for t in themes:
         known = conn.execute("SELECT page FROM wiki_written WHERE kind='node' AND key=?", (t["id"],)).fetchone()
@@ -352,15 +378,15 @@ def write(conn) -> dict:
             theme_file[t["id"]] = known[0].split("/", 1)[1]
 
     with db.tx(conn):
-        for i in issues:
-            page = f"issues/{issue_file[i['id']]}"
+        for i in questions:
+            page = f"questions/{question_file[i['id']]}"
             keep.add(page)
             _record(conn, page, "node", [i["id"]])
             path = root / page
             if is_locked(path):
                 counts["locked"] += 1
                 continue
-            members = by_issue.get(i["id"], [])
+            members = by_question.get(i["id"], [])
             # one argument per holder first, so the sides of the debate show up at the top
             seen, first, rest = set(), [], []
             for a in sorted(members, key=lambda a: -(a["abstraction"] or 3)):
@@ -376,18 +402,18 @@ def write(conn) -> dict:
                     tensions.append(r)
             title_of = {a["id"]: a["title"] for a in members}
             body = [f"> {i['summary'] or ''}", "",
-                    f"## Arguments ({len(members)}) · move a line to another issue page to move the argument", ""]
+                    f"## Arguments ({len(members)}) · move a line to another question page to move the argument", ""]
             body += [_arg_line(conn, a, holders) for a in first + rest] or ["_(none)_"]
             body += ["", "## Tensions · delete a line to reject it; add `- [[arg:A]] CONTRADICTS [[arg:B]]` to add one", ""]
             body += [f"- [[arg:{t['src']}]] CONTRADICTS [[arg:{t['dst']}]] · {title_of.get(t['src'])} ↔ "
                      f"{title_of.get(t['dst'])} ({t['method']}, {t['weight']:.2f})" for t in tensions] or ["_(none)_"]
             body += ["", "## Notes", "", override(conn, i["id"], "notes") or ""]
-            front = {"kind": "issue", "id": i["id"], "title": i["title"], "theme": i["parent_id"],
+            front = {"kind": "question", "id": i["id"], "title": i["title"], "theme": i["parent_id"],
                      "edited": i["origin"] == "manual", "locked": False}
             path.write_text(_dump(front, "\n".join(body).rstrip() + "\n"), encoding="utf-8")
             _record(conn, page, "arg", ids)
             _record(conn, page, "tension", ["|".join(sorted((t["src"], t["dst"]))) for t in tensions])
-            counts["issues"] += 1
+            counts["questions"] += 1
 
         for t in themes:
             page = f"themes/{theme_file[t['id']]}"
@@ -397,13 +423,13 @@ def write(conn) -> dict:
             if is_locked(path):
                 counts["locked"] += 1
                 continue
-            its = [i for i in issues if i["parent_id"] == t["id"]]
-            body = [f"> {t['summary'] or ''}", "", "## Issues · add an [[issue:…]] line here to move an issue to this theme", ""]
-            body += [f"- [[issue:{i['id']}|{i['title']}]] ({len(by_issue.get(i['id'], []))} arguments)" for i in its]
+            its = [i for i in questions if i["parent_id"] == t["id"]]
+            body = [f"> {t['summary'] or ''}", "", "## Questions · add a [[question:…]] line here to move a question to this theme", ""]
+            body += [f"- [[question:{i['id']}|{i['title']}]] ({len(by_question.get(i['id'], []))} arguments)" for i in its]
             body += ["", "## Notes", "", override(conn, t["id"], "notes") or ""]
             front = {"kind": "theme", "id": t["id"], "title": t["title"], "edited": t["origin"] == "manual", "locked": False}
             path.write_text(_dump(front, "\n".join(body).rstrip() + "\n"), encoding="utf-8")
-            _record(conn, page, "issue", [i["id"] for i in its])
+            _record(conn, page, "question", [i["id"] for i in its])
             counts["themes"] += 1
 
         by_holder = collections.defaultdict(list)
@@ -427,8 +453,8 @@ def write(conn) -> dict:
                     f"AND h.id!=? GROUP BY h.id ORDER BY n DESC", (*ids, hid)).fetchall()
             keys = json.loads(h["keys_json"] or "[]")
             body = [f"> {h['description'] or ''}", "",
-                    f"## Arguments ({len(mine)}) · generated: edit them on their issue pages", ""]
-            body += [_arg_line(conn, a, holders, with_issue=True) for a in
+                    f"## Arguments ({len(mine)}) · generated: edit them on their question pages", ""]
+            body += [_arg_line(conn, a, holders, with_question=True) for a in
                      sorted(mine, key=lambda a: -(a["abstraction"] or 3))] or ["_(none)_"]
             body += ["", "## Disagrees with · generated", ""]
             body += [f"- [[holder:{_holder_page(r).removesuffix('.md')}|{r['name']}]] ({r['n']} counter link(s))"
@@ -474,18 +500,18 @@ def write(conn) -> dict:
             counts["sources"] += 1
 
         # unsorted
-        uns = by_issue.get(None, [])
-        body = ["> Arguments that fit no issue yet. Move a line to an issue page to file it.", "",
+        uns = by_question.get(None, [])
+        body = ["> Arguments that fit no question yet. Move a line to a question page to file it.", "",
                 f"## Unsorted ({len(uns)})", ""]
         body += [_arg_line(conn, a, holders) for a in uns] or ["_(none)_"]
         (root / "unsorted.md").write_text(_dump({"kind": "unsorted"}, "\n".join(body) + "\n"), encoding="utf-8")
         _record(conn, "unsorted.md", "arg", [a["id"] for a in uns])
 
-        _write_index(conn, root, themes, issues, issue_file, theme_file, holders, by_holder, by_issue)
-        _write_lint(conn, root, issues)
+        _write_index(conn, root, themes, questions, question_file, theme_file, holders, by_holder, by_question)
+        _write_lint(conn, root, questions)
 
-        # pages of issues/themes/holders that no longer exist (unlocked only)
-        for d in ("issues", "themes", "holders", "sources"):
+        # pages of questions/themes/holders that no longer exist (unlocked only)
+        for d in ("questions", "themes", "holders", "sources"):
             for p in _pages(d):
                 rel = f"{d}/{p.name}"
                 if rel not in keep:
@@ -498,18 +524,18 @@ def write(conn) -> dict:
     return dict(counts)
 
 
-def _write_index(conn, root, themes, issues, issue_file, theme_file, holders, by_holder, by_issue):
+def _write_index(conn, root, themes, questions, question_file, theme_file, holders, by_holder, by_question):
     out = ["---\nkind: index\n---", "# Debate map", "",
-           f"{len(themes)} themes, {len(issues)} issues, {sum(len(v) for v in by_issue.values())} arguments, "
-           f"{len(holders)} holders · [[unsorted]] ({len(by_issue.get(None, []))}) · [[lint]]", ""]
+           f"{len(themes)} themes, {len(questions)} questions, {sum(len(v) for v in by_question.values())} arguments, "
+           f"{len(holders)} holders · [[unsorted]] ({len(by_question.get(None, []))}) · [[lint]]", ""]
     for t in themes:
         out += [f"## [[theme:{t['id']}|{t['title']}]]", ""]
-        out += [f"- [[issue:{i['id']}|{i['title']}]] ({len(by_issue.get(i['id'], []))})"
-                for i in issues if i["parent_id"] == t["id"]]
+        out += [f"- [[question:{i['id']}|{i['title']}]] ({len(by_question.get(i['id'], []))})"
+                for i in questions if i["parent_id"] == t["id"]]
         out.append("")
-    loose = [i for i in issues if not i["parent_id"]]
+    loose = [i for i in questions if not i["parent_id"]]
     if loose:
-        out += ["## Issues without a theme", ""] + [f"- [[issue:{i['id']}|{i['title']}]]" for i in loose] + [""]
+        out += ["## Questions without a theme", ""] + [f"- [[question:{i['id']}|{i['title']}]]" for i in loose] + [""]
     out += ["## Holders", ""]
     for h in sorted(holders.values(), key=lambda h: (-len(by_holder.get(h["id"], [])), h["name"].lower())):
         out.append(f"- [[holder:{_holder_page(h).removesuffix('.md')}|{h['name']}]] · {h['type']} · "
@@ -517,20 +543,20 @@ def _write_index(conn, root, themes, issues, issue_file, theme_file, holders, by
     (root / "index.md").write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
-def _write_lint(conn, root, issues):
+def _write_lint(conn, root, questions):
     out = ["---\nkind: lint\n---", "# Things to check", ""]
     bad = conn.execute("SELECT DISTINCT am.argument_id, n.title FROM argument_mentions am JOIN mentions m ON m.id=am.mention_id "
                        "JOIN nodes n ON n.id=am.argument_id WHERE m.quote_ok=0").fetchall()
     out += [f"## Quotes not found in the source ({len(bad)})", ""] + \
            [f"- [[arg:{r[0]}]] {r[1]}" for r in bad] + [""]
-    if len(issues) > 1:
-        vecs = db.embed_cached(conn, [f"{i['title']} {i['summary'] or ''}" for i in issues])
+    if len(questions) > 1:
+        vecs = db.embed_cached(conn, [f"{i['title']} {i['summary'] or ''}" for i in questions])
         sims = vecs @ vecs.T
-        dups = [(float(sims[a, b]), issues[a], issues[b]) for a in range(len(issues))
-                for b in range(a + 1, len(issues)) if sims[a, b] >= 0.9]
-        out += [f"## Issues that may be the same question ({len(dups)})", "",
+        dups = [(float(sims[a, b]), questions[a], questions[b]) for a in range(len(questions))
+                for b in range(a + 1, len(questions)) if sims[a, b] >= 0.9]
+        out += [f"## Questions that may be duplicates ({len(dups)})", "",
                 "Merge by moving the arguments of one to the other (and its title into Notes).", ""]
-        out += [f"- {s:.2f} · [[issue:{x['id']}|{x['title']}]] / [[issue:{y['id']}|{y['title']}]]"
+        out += [f"- {s:.2f} · [[question:{x['id']}|{x['title']}]] / [[question:{y['id']}|{y['title']}]]"
                 for s, x, y in sorted(dups, key=lambda d: -d[0])] + [""]
     hidden = conn.execute("SELECT count(*) FROM passages WHERE hidden=1").fetchone()[0]
     out += [f"## Hidden passages: {hidden}", "", "Listed per document in reports/<document>.md.", ""]

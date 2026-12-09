@@ -63,8 +63,8 @@ LLM_NUM_CTX = _env("DIP_LLM_NUM_CTX", 8192, int)
 EDIT_TOKEN = _env(
     "DIP_EDIT_TOKEN", ""
 )  # if set, saving wiki pages needs it (X-Edit-Token header)
-ISSUE_COUNT = _env("DIP_ISSUE_COUNT", 0, int)  # 0 = about 1.2 * sqrt(arguments)
-THEME_COUNT = _env("DIP_THEME_COUNT", 0, int)  # 0 = about sqrt(issues)
+QUESTION_COUNT = _env("DIP_QUESTION_COUNT", 0, int)  # 0 = about 1.2 * sqrt(arguments)
+THEME_COUNT = _env("DIP_THEME_COUNT", 0, int)  # 0 = about sqrt(questions)
 # Concurrent LLM requests. Only faster if the Ollama server runs with OLLAMA_NUM_PARALLEL >= this.
 LLM_PARALLEL = _env("DIP_LLM_PARALLEL", 1, int)
 # Extraction answers are long lists: allow more output than dip-memory's 1500.
@@ -108,7 +108,7 @@ print(f"{EMBED_DEVICE=}")
 print(f"{LLM_TIMEOUT=}")
 print(f"{LLM_NUM_CTX=}")
 print(f"{EDIT_TOKEN=}")
-print(f"{ISSUE_COUNT=}")
+print(f"{QUESTION_COUNT=}")
 print(f"{THEME_COUNT=}")
 print(f"{LLM_PARALLEL=}")
 print(f"{LLM_MAX_TOKENS=}")

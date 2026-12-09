@@ -1,7 +1,7 @@
 // Text rendering helpers for cards and answers.
 import { Fragment, type ReactNode } from "react";
 
-import type { Item, QuestionSource } from "../api";
+import type { Item, AskSource } from "../api";
 
 /** How a document treats a view, as the start of a reception line ("rejected by the author of “…”"). */
 export const VOICE_LABEL: Record<string, string> = {
@@ -56,7 +56,7 @@ export function withMarks(text: string, marks: (Mark | null)[]): ReactNode {
 const LABEL = /\[([A-Z]\d+)\]/g;
 
 /** Answer text with each [A2]-style label as a chip that adds that source to the canvas. */
-export function withCitations(answer: string, sources: QuestionSource[], add: (s: QuestionSource) => void): ReactNode {
+export function withCitations(answer: string, sources: AskSource[], add: (s: AskSource) => void): ReactNode {
     const byLabel = new Map(sources.map(s => [s.label, s]));
     const parts: ReactNode[] = [];
     let last = 0;

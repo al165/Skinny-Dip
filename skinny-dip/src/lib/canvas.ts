@@ -6,10 +6,10 @@ import type { NodeType } from "../types";
 // --- ids ---------------------------------------------------------------------------------
 
 /** One canvas node per DIP node, however it got there (a seed, a move, a citation), so every path that
- *  reaches the same theme, issue or argument converges on it. */
+ *  reaches the same theme, question or argument converges on it. */
 export const flowId = (dipId: string) => `n${dipId}`;
 
-/** The description card a theme or issue title card (`flowId`) opens. */
+/** The description card a theme or question title card (`flowId`) opens. */
 export const descriptionId = (dipId: string) => `${flowId(dipId)}-text`;
 
 /** Images are keyed by slug, a separate namespace from node ids, so they get their own prefix. */

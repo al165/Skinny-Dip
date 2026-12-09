@@ -306,7 +306,7 @@ def run(conn):
     # a tree built before placements existed: record it now, before the argument nodes go
     if not conn.execute("SELECT 1 FROM placements LIMIT 1").fetchone():
         conn.execute("INSERT INTO placements SELECT a.id, a.parent_id, 'auto' FROM nodes a "
-                     "JOIN nodes i ON i.id=a.parent_id AND i.kind='issue' WHERE a.kind='argument'")
+                     "JOIN nodes i ON i.id=a.parent_id AND i.kind='question' WHERE a.kind='argument'")
     conn.execute("DROP TABLE IF EXISTS _kept_args")
     conn.execute("CREATE TABLE _kept_args AS SELECT id, title, summary_tpl, abstraction, model, locked, origin "
                  "FROM nodes WHERE kind='argument' AND summary_tpl IS NOT NULL")

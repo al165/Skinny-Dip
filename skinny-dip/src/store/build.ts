@@ -36,7 +36,7 @@ export function toPassageData(r: Item): PassageData {
     };
 }
 
-/** A DIP card; its node type (ThemeNode, IssueNode, …) follows `data.kind`. See descriptionNode for the
+/** A DIP card; its node type (ThemeNode, QuestionNode, …) follows `data.kind`. See descriptionNode for the
  *  card a title card opens. */
 export const passageNode = (id: string, position: XYPosition, data: PassageData): PassageNode =>
     ({ id, type: cardType(data.kind), position, data, selected: false });

@@ -1,4 +1,4 @@
-"""Images: an illustrative picture for any argument, issue, theme or passage (ported from
+"""Images: an illustrative picture for any argument, question, theme or passage (ported from
 dip-memory's stage 7 and Images action).
 
     python -m dipa.ingest.run --stages 10     # draft missing pages, load them, embed

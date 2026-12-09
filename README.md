@@ -3,8 +3,8 @@
 The argument-level version of dip-memory. Instead of passages, users search and walk short,
 attributed summaries of the arguments in the corpus ("Emily M. Bender argues…", "the AI industry
 claims…"). Every summary links to the verbatim quotes it came from and to other arguments by
-CONTRADICTS, SUPPORTS, SHARED_WITH, EXAMPLE_OF and ELABORATES. Arguments sit in a tree of issues
-(questions) and themes, which people curate in an editable wiki, and any argument, issue or theme
+CONTRADICTS, SUPPORTS, SHARED_WITH, EXAMPLE_OF and ELABORATES. Arguments sit in a tree of questions
+and themes, which people curate in an editable wiki, and any argument, question or theme
 can ask for an illustrative image. Everything runs on local models (Ollama + the embedding server).
 
 ## Quick start (front end)
@@ -22,7 +22,7 @@ DIP_DATA_DIR=data-full DIP_LLM_MODEL=qwen3:4b OLLAMA_URL=http://<host>:11434 \
 cd skinny-dip && DIP_API_TARGET=http://localhost:8001 npx vite --port 5174   # UI
 ```
 
-- UI: <http://localhost:5174> (seed tabs: Themes, Issues, Arguments, Holders, Images; the "wiki ↗"
+- UI: <http://localhost:5174> (seed tabs: Themes, Questions, Arguments, Holders, Images; the "wiki ↗"
   link opens the editor)
 - Wiki editor: <http://localhost:8001/ui/editor.html>
 - `skinny-dip/node_modules` is a symlink to dip-memory's copy.
@@ -54,7 +54,7 @@ them over SSH (`docker save | gzip | ssh docker load`), copies `compose.yaml` an
 - Building arm64 images on an x86 machine needs QEMU (the script prints the one-line setup).
 
 - **No models on the server (`DIP_OFFLINE=1`, the default).** `dipa.warm` pre-computes what the
-  moves need for every argument, issue, theme and passage: the embeddings, plus the Images
+  moves need for every argument, question, theme and passage: the embeddings, plus the Images
   move's concepts and their query embeddings. Every move, the wiki and the images then work from
   the database's caches. Free-text search falls back to keyword matching. A wiki edit that needs
   new LLM work (a holder merge that creates new candidate pairs) treats unjudged pairs as
@@ -103,7 +103,7 @@ python -m dipa.ingest.run <files...> --stages 3,4  # some stages (LLM answers ar
 python -m dipa.ingest.run --stages 5,6,7,8,9       # corpus stages only (no files needed)
 python -m dipa.ingest.run --stages 10              # the image library
 python -m dipa.ingest.run --force <files...>       # re-parse unchanged files (after changing stage-1 rules)
-python -m dipa.ingest.run --recluster ...          # stage 7: rebuild the issue/theme tree (drops manual placements)
+python -m dipa.ingest.run --recluster ...          # stage 7: rebuild the question/theme tree (drops manual placements)
 python -m dipa.ingest.run --resummarise ...        # stage 6: rewrite every argument summary
 python -m dipa.ingest.run --reset <files...>       # delete the database (and its LLM cache)
 python -m dipa.report                              # review pages and labelling sheets in <data>/reports/
@@ -148,10 +148,10 @@ DIP_DATA_DIR=data-full python -m dipa.ingest.run path/to/new.pdf https://example
   first, so the rebuild keeps them.
   - Stage 5 rebuilds holders and arguments; only the new mentions cost LLM calls.
   - Stage 6 summarises only arguments without a summary.
-  - Stage 7 keeps the issue/theme tree. A new argument joins the nearest issue if it fits about as
-    well as that issue's members, otherwise it goes to `wiki/unsorted.md`: check it when a
+  - Stage 7 keeps the question/theme tree. A new argument joins the nearest question if it fits about as
+    well as that question's members, otherwise it goes to `wiki/unsorted.md`: check it when a
     document brings a new topic. `--recluster` rebuilds the tree, but drops manual placements and
-    edited issue texts.
+    edited question texts.
   - Stage 8 judges only pairs with a new or changed argument.
 - An argument's id is a hash of its mentions. When a new document makes the same point as an
   existing argument from the same holder, the merged argument gets a new id and is summarised and
@@ -218,14 +218,14 @@ Stages 1–4 run per document; 5–10 over the whole corpus.
    - How each document treats a view ("rejected in X") is built from the mention voices, not
      written by the LLM.
 7. **Tree** (`s7_tree.py`). The first build clusters holder-free argument embeddings (k-means)
-   into ~1.2·√n issues, named as questions with a state-of-the-debate summary, then into
-   ~√issues themes.
-   - After that it is append-only: new arguments join the issue whose centroid is nearest if
+   into ~1.2·√n questions, named as questions with a state-of-the-debate summary, then into
+   ~√questions themes.
+   - After that it is append-only: new arguments join the question whose centroid is nearest if
      they are as close as its members usually are (5th percentile), else they go to unsorted.
      No LLM calls.
    - Placements are kept in `placements`, keyed by argument id. `--recluster` rebuilds.
 8. **Relations** (`s8_relations.py`). Candidates: each argument's 6 nearest neighbours, plus
-   cross-holder pairs in the same issue (counters worded differently are rarely neighbours).
+   cross-holder pairs in the same question (counters worded differently are rarely neighbours).
    One graded LLM call per pair, with digit probabilities from the logprobs:
 
    | Judge's answer               | Edge                                                                                                                                      |
@@ -255,7 +255,7 @@ unspecified. Kinds: position, fact, example, recommendation, definition, questio
 | `cast`                                                    | the voices each document names (stage 2)                                                                                                                     |
 | `mentions`                                                | one extracted view: pass, holder, voice, kind, statement, quote (+ offsets, `quote_ok`), cue, author response, checks, `holder_id`                           |
 | `holders`                                                 | who holds views, with their keys and wiki page                                                                                                               |
-| `nodes`                                                   | arguments (level 1), issues (2), themes (3): title, `summary_tpl`, rendered `summary`, abstraction, `parent_id`, origin (`extracted`/`synthesised`/`manual`) |
+| `nodes`                                                   | arguments (level 1), questions (2), themes (3): title, `summary_tpl`, rendered `summary`, abstraction, `parent_id`, origin (`extracted`/`synthesised`/`manual`) |
 | `argument_mentions`                                       | which mentions make up an argument                                                                                                                           |
 | `edges`                                                   | typed relations; `method` graded / manual / rejected; the judge's probabilities                                                                              |
 | `overrides`, `placements`, `holder_rules`, `wiki_written` | the wiki's state (see Editable wiki)                                                                                                                         |
@@ -265,7 +265,7 @@ unspecified. Kinds: position, fact, example, recommendation, definition, questio
 ## API (`dipa/api.py`)
 
 Same endpoint names and result shape as dip-memory, so skinny-dip works with small changes.
-Node ids are strings: `a…` argument, `i…` issue, `t…` theme, `p<n>` passage, `h:<slug>` holder.
+Node ids are strings: `a…` argument, `i…` question, `t…` theme, `p<n>` passage, `h:<slug>` holder.
 Every result carries `provenance`: `llm` (a summary the model wrote), `manual` (edited in the
 wiki) or `verbatim` (a passage). Arguments also carry `holder`, `reception` (how each document
 treats the view, with URLs) and `sources` (document, URL, quote, passage, verified).
@@ -274,41 +274,41 @@ treats the view, with URLs) and `sources` (document, URL, quote, passage, verifi
 | ---------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------- |
 | `counter`                          | argument                        | outgoing CONTRADICTS, other documents first                                            |
 | `evidence`                         | argument                        | incoming SUPPORTS and EXAMPLE_OF                                                       |
-| `neighbours`                       | argument, issue, theme          | similar meaning, spread across holders and documents (MMR)                             |
-| `zoom-in`                          | argument, issue, theme, holder  | ELABORATES/EXAMPLE_OF; issue → its arguments, one per holder first; theme → its issues |
-| `zoom-out`                         | argument, issue                 | the arguments it elaborates, then its issue, then its theme                            |
+| `neighbours`                       | argument, question, theme          | similar meaning, spread across holders and documents (MMR)                             |
+| `zoom-in`                          | argument, question, theme, holder  | ELABORATES/EXAMPLE_OF; question → its arguments, one per holder first; theme → its questions |
+| `zoom-out`                         | argument, question                 | the arguments it elaborates, then its question, then its theme                            |
 | `shared-with`                      | argument                        | the same view held by other holders                                                    |
 | `sources`                          | argument                        | the verbatim passages, with the quote highlighted                                      |
 | `arguments-here`                   | passage                         | the arguments extracted from it                                                        |
 | `holder`                           | argument, holder                | the holder's other arguments                                                           |
-| `images`                           | argument, issue, theme, passage | illustrative pictures (subject and metaphor)                                           |
+| `images`                           | argument, question, theme, passage | illustrative pictures (subject and metaphor)                                           |
 
 Other endpoints:
 
-- `GET /search?q=&kind=argument,issue,theme`: meaning + keywords, at most 2 results per holder
+- `GET /search?q=&kind=argument,question,theme`: meaning + keywords, at most 2 results per holder
   before the rest
 - `GET /nodes?kind=…`, `GET /nodes/{id}`, `GET /items`, `GET /health`
 - `GET /holders`, `GET /holders/{slug}`
 - `GET /image-library`, `GET /image-file/{slug}`, `GET /image-passages/{slug}` (arguments a
   picture fits)
 - `GET/PUT /wiki-files/…`
-- `POST /question {question, node_id?, selection?, k?}`: see below
+- `POST /ask {question, node_id?, selection?, k?}`: see below
 
-### Question (`POST /question`)
+### Ask (`POST /ask`)
 
 An LLM answer (qwen3:14b) built from the database, cited by label. The material, in prompt order,
 within about 14,000 characters:
 
 1. **the card asked about** (`node_id`), and what it links to: for an argument its counters,
-   evidence, shared views, issue and source passages; for a passage the arguments extracted from
-   it; for an issue or theme its members; for a holder their arguments. `selection` (text the
+   evidence, shared views, question and source passages; for a passage the arguments extracted from
+   it; for a question or theme its members; for a holder their arguments. `selection` (text the
    reader selected in the card) is quoted in the prompt and added to the search query.
-2. **issues and themes** matching the question (the wiki tree, with manual edits)
+2. **questions and themes** matching the question (the wiki tree, with manual edits)
 3. **arguments**, from the hybrid search (at most 2 per holder first)
 4. **passages**: the source passage of the top 5 arguments, then the 6 passages nearest the
    question by embedding (passage vectors go into `embed_cache` on the first question)
 
-Each item gets a short label (`[A2]`, `[P1]`, `[I1]`, `[T1]`, `[H1]`), never a row id. The prompt
+Each item gets a short label (`[A2]`, `[P1]`, `[Q1]`, `[T1]`, `[H1]`), never a row id. The prompt
 asks for the holder of every view to be named and quotes to come only from passages.
 Labels the model invents are removed. The response has `answer`, `found` (false when the model
 says the material doesn't answer, or nothing was cited), `cited` (node ids), `labels` (label →
@@ -341,22 +341,22 @@ placements, the pages), and rewrite the pages.
 | ----------------------------------------------------------------------------- | ------------------- |
 | Debate map (generated)                                                        | `index.md`          |
 | Theme                                                                         | `themes/<slug>.md`  |
-| Issue: question, state of the debate, arguments, tensions                     | `issues/<slug>.md`  |
+| Question: question, state of the debate, arguments, tensions                     | `questions/<slug>.md`  |
 | Holder: name, type, keys, description; arguments and opponents (generated)    | `holders/<slug>.md` |
 | Source: display title, URL, author; summary and voices (generated)            | `sources/<file>.md` |
 | Image                                                                         | `images/<slug>.md`  |
-| Arguments that fit no issue yet                                               | `unsorted.md`       |
-| Things to check (generated): unverified quotes, issues that may be duplicates | `lint.md`           |
+| Arguments that fit no question yet                                               | `unsorted.md`       |
+| Things to check (generated): unverified quotes, questions that may be duplicates | `lint.md`           |
 
 | Edit                                                   | Effect                                                                                            |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| issue/theme title or summary                           | stored in `overrides`, shown as "Summary · edited"                                                |
+| question/theme title or summary                           | stored in `overrides`, shown as "Summary · edited"                                                |
 | `## Notes` on any page                                 | kept as written                                                                                   |
-| move an `[[arg:…]]` line to another issue page         | the argument moves there (manual placement)                                                       |
+| move an `[[arg:…]]` line to another question page         | the argument moves there (manual placement)                                                       |
 | delete an `[[arg:…]]` line (and it's on no other page) | the argument becomes unsorted                                                                     |
 | delete a tension line                                  | the edge is rejected; stage 8 never re-adds it                                                    |
 | add `- [[arg:A]] CONTRADICTS [[arg:B]]` under Tensions | a manual counter                                                                                  |
-| add an `[[issue:…]]` line to a theme page              | the issue moves to that theme                                                                     |
+| add a `[[question:…]]` line to a theme page              | the question moves to that theme                                                                     |
 | holder page: name, type, description                   | renamed/retyped everywhere (summaries re-render, no LLM)                                          |
 | holder page: add another page's `keys:`                | that holder merges into this one; the other page goes                                             |
 | source page: title, url, author                        | how the document is named and linked everywhere (extraction keeps the parsed title, so no re-run) |
@@ -366,8 +366,8 @@ placements, the pages), and rewrite the pages.
 Two rules decided with the user:
 
 - **Holder edits live only on holder pages.**
-- **The LLM only appends.** Issue/theme texts and argument summaries are drafted once; later
-  runs add new arguments to the nearest issue or to unsorted and never rewrite text. A full
+- **The LLM only appends.** Question/theme texts and argument summaries are drafted once; later
+  runs add new arguments to the nearest question or to unsorted and never rewrite text. A full
   redraft happens only with `--recluster` / `--resummarise`.
 
 Persistence:
@@ -513,7 +513,7 @@ What we learned:
 
 ## Known issues and next steps
 
-- **Duplicate issues:** e.g. "who decides about data" appears more than once. `lint.md` lists
+- **Duplicate questions:** e.g. "who decides about data" appears more than once. `lint.md` lists
   them; merge by moving arguments.
 - **Counters are not calibrated on labels yet.** Adapt dip-memory's counter test set to
   arguments.

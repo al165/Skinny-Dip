@@ -4,15 +4,15 @@ import { applyEdgeChanges, applyNodeChanges, type OnEdgesChange, type OnNodesCha
 import { create } from "zustand";
 
 import {
-    apiUrl, askQuestion, fetchNodes,
-    type ActionResult, type Item, type QuestionSource, type SeedKind,
+    apiUrl, fetchNodes, postAsk,
+    type ActionResult, type Item, type AskSource, type SeedKind,
 } from "../api";
 import { descriptionId, flowId, imageFlowId, randomRotation, resultFlowId, selectOnly, sizeOf } from "../lib/canvas";
 import { themeHues } from "../lib/themeColours";
 import { NODE_WIDTH, RELATION_STYLE } from "../relations";
 import {
     isAnswer, isImage, isNote, isPassage,
-    type AnswerData, type AnswerNode, type NodeType, type NoteData, type PassageData, type QuestionNode, type Relation, type RelationEdge,
+    type AnswerData, type AnswerNode, type NodeType, type NoteData, type PassageData, type AskNode, type Relation, type RelationEdge,
 } from "../types";
 import { descriptionNode, fetchAction, imageNode, makeEdge, noteNode, passageNode, toPassageData } from "./build";
 
@@ -57,7 +57,7 @@ type Store = {
     /** Drop a seed on the canvas at `position`: an image, or a DIP node as its card. A seed already on the
      *  canvas (dropped before, or reached by a move) is selected and centred instead of added again. */
     addSeed: (item: Item, position: XYPosition) => void,
-    /** Open (or, if it's open, close) the description card of a theme or issue title card. */
+    /** Open (or, if it's open, close) the description card of a theme or question title card. */
     toggleDescription: (titleId: string) => void,
     addNote: (position: XYPosition) => void,
     updateNote: (flowId: string, data: Partial<NoteData>) => void,
@@ -73,17 +73,17 @@ type Store = {
     sideOpen: boolean,
     setSideOpen: (open: boolean) => void,
 
-    /** Ask about the whole corpus (from the seeds panel): places a question node at `at` with its answer
+    /** Ask about the whole corpus (from the seeds panel): places an ask node at `at` with its answer
      *  node below, already asking. */
     askCorpus: (question: string, at: XYPosition) => Promise<void>,
     /** Place a draft answer node (an open question box) linked from a card (flow id), about a selection
      *  in it if given. An unasked draft for the same card and selection is selected instead. */
     openAsk: (sourceId: string, selection?: string | null) => void,
     /** Ask a draft (or failed) answer node's question; the answer fills that node in. */
-    submitQuestion: (answerId: string, question: string) => Promise<void>,
+    submitAsk: (answerId: string, question: string) => Promise<void>,
     updateAnswer: (answerId: string, data: Partial<AnswerData>) => void,
     /** Add a source an answer drew on to the canvas, linked from that answer node by a Cites edge. */
-    addCited: (answerId: string, result: QuestionSource) => void,
+    addCited: (answerId: string, result: AskSource) => void,
 
     removeNode: (flowId: string) => void,
     clear: () => void,
@@ -172,7 +172,7 @@ export const useGraph = create<Store>((set, get) => {
         onNodesChange: (changes) => set({ nodes: applyNodeChanges(changes, get().nodes) }),
         onEdgesChange: (changes) => set({ edges: applyEdgeChanges(changes, get().edges) }),
 
-        seedKind: "issue",
+        seedKind: "question",
         seeds: [],
         seedsStatus: "idle",
         seedsError: null,
@@ -223,7 +223,7 @@ export const useGraph = create<Store>((set, get) => {
         toggleDescription: (titleId) => {
             const { nodes, edges } = get();
             const title = nodes.find(n => n.id === titleId);
-            if (!title || !isPassage(title) || (title.type !== "theme" && title.type !== "issue")) return;
+            if (!title || !isPassage(title) || (title.type !== "theme" && title.type !== "question")) return;
             const textId = descriptionId(title.data.dipId);
             if (nodes.some(n => n.id === textId)) {
                 get().removeNode(textId);
@@ -309,8 +309,8 @@ export const useGraph = create<Store>((set, get) => {
         askCorpus: async (question, at) => {
             question = question.trim();
             if (!question) return;
-            const root: QuestionNode = {
-                id: `question-${crypto.randomUUID()}`, type: "question", selected: false,
+            const root: AskNode = {
+                id: `ask-${crypto.randomUUID()}`, type: "ask", selected: false,
                 position: { x: at.x - NODE_WIDTH / 2, y: at.y - 60 },
                 data: { question, rotation: randomRotation() },
             };
@@ -318,7 +318,7 @@ export const useGraph = create<Store>((set, get) => {
                 { status: "draft", about: null, question, selection: null });
             const edge = { ...makeEdge(root.id, answer.id, "answer", { why: question, score: 1 }), sourceHandle: "s-bottom", targetHandle: "t-top" };
             set({ nodes: [...selectOnly(get().nodes), root, answer], edges: [...get().edges, edge] });
-            await get().submitQuestion(answer.id, question);
+            await get().submitAsk(answer.id, question);
         },
 
         openAsk: (sourceId, selection = null) => {
@@ -344,14 +344,14 @@ export const useGraph = create<Store>((set, get) => {
             focusOn(answer.id);
         },
 
-        submitQuestion: async (answerId, question) => {
+        submitAsk: async (answerId, question) => {
             const node = get().nodes.find(n => n.id === answerId);
             question = question.trim();
             if (!node || !isAnswer(node) || node.data.status === "loading" || node.data.status === "ready" || !question) return;
             patchAnswer(answerId, { status: "loading", question, error: null });
             set({ sideOpen: false });
             try {
-                const r = await askQuestion(question, node.data.about, node.data.selection);
+                const r = await postAsk(question, node.data.about, node.data.selection);
                 // patchAnswer is a no-op if the node was removed while the question was out.
                 patchAnswer(answerId, { status: "ready", answer: r.answer, found: r.found, sources: r.sources, model: r.meta.model });
                 set({ edges: get().edges.map(e => e.target === answerId && e.data?.relation === "answer" ? { ...e, data: { ...e.data, why: question } } : e) });

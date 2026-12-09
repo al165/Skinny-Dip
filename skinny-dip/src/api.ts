@@ -1,11 +1,11 @@
 // Thin client for the dip-args FastAPI server (dipa/api.py), and the shapes it returns.
-// Node ids are strings: "a…" argument, "i…" issue, "t…" theme, "p<n>" passage, "h:<slug>" holder.
+// Node ids are strings: "a…" argument, "i…" question, "t…" theme, "p<n>" passage, "h:<slug>" holder.
 // In dev, Vite proxies /api → the server (see vite.config.ts); set VITE_DIP_API to point a build elsewhere.
 const BASE = ((import.meta.env.VITE_DIP_API as string | undefined) ?? "/api").replace(/\/$/, "");
 
 // --- types -------------------------------------------------------------------------------
 
-export type Kind = "argument" | "issue" | "theme" | "holder" | "passage";
+export type Kind = "argument" | "question" | "theme" | "holder" | "passage";
 /** What the seeds panel can list: node kinds, plus the image library. */
 export type SeedKind = Kind | "image";
 
@@ -34,7 +34,7 @@ export type Item = {
     model?: string | null,
     /** Title of the original document ("3 documents" when an argument has several). */
     document: string | null,
-    /** URL of the original document; null for issues, themes and holders. */
+    /** URL of the original document; null for questions, themes and holders. */
     source_url: string | null,
     holder?: Holder | null,
     /** How each document treats an argument: rejected / endorsed / reported / argued. */
@@ -64,17 +64,17 @@ export type ActionResponse = {
 };
 
 /** A source the answer drew on: a node result with its label in the answer ("A2") and whether it was cited. */
-export type QuestionSource = ActionResult & { label: string, cited: boolean };
+export type AskSource = ActionResult & { label: string, cited: boolean };
 
-/** POST /question: an LLM answer that cites its material by label ([A2], [P1], [I1], [T1], [H1]). */
-export type QuestionResponse = {
+/** POST /ask: an LLM answer that cites its material by label ([A2], [P1], [Q1], [T1], [H1]). */
+export type AskResponse = {
     question: string,
     selection: string | null,
     answer: string,
     /** False when the material didn't answer the question, or the answer cited nothing. */
     found: boolean,
     /** Everything retrieved, cited first. */
-    sources: QuestionSource[],
+    sources: AskSource[],
     meta: { seconds: number, cached: boolean, model: string },
 };
 
@@ -107,7 +107,7 @@ const HIDDEN_MOVES: ReadonlySet<PassageRelation> = new Set(["holder", "shared-wi
 /** The moves each kind of node offers (the API answers 400 for the others), less HIDDEN_MOVES. */
 export const MOVES: Record<string, readonly PassageRelation[]> = Object.fromEntries(Object.entries({
     argument: ["counter", "evidence", "neighbours", "zoom-in", "zoom-out", "shared-with", "sources", "holder", "images"],
-    issue: ["zoom-in", "zoom-out", "neighbours", "images"],
+    question: ["zoom-in", "zoom-out", "neighbours", "images"],
     theme: ["zoom-in", "neighbours", "images"],
     holder: ["holder"],
     passage: ["arguments-here", "images"],
@@ -161,8 +161,8 @@ export function runImagePassages(slug: string, k = 10) {
     return request<ActionResponse>(`/image-passages/${encodeURIComponent(slug)}?k=${k}`);
 }
 
-export function askQuestion(question: string, nodeId: string | null, selection: string | null) {
-    return request<QuestionResponse>("/question", {
+export function postAsk(question: string, nodeId: string | null, selection: string | null) {
+    return request<AskResponse>("/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, node_id: nodeId, selection }),

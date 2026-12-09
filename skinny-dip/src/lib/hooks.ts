@@ -12,8 +12,8 @@ export function useEscape(active: boolean, onEscape: () => void) {
     }, [active, onEscape]);
 }
 
-/** Where a corpus question's node goes: the middle of the screen, a third of the way down, in flow coordinates. */
-export function useQuestionSpot() {
+/** Where a corpus ask node goes: the middle of the screen, a third of the way down, in flow coordinates. */
+export function useAskSpot() {
     const { screenToFlowPosition } = useReactFlow();
     return () => screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 3 });
 }

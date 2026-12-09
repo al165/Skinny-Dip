@@ -4,7 +4,7 @@
 
 Every move works from the database's caches when the models can't be reached (DIP_OFFLINE=1, or a
 server outside the tailnet): neighbours, counter, evidence, zoom, sources, holders, the wiki, and
-the Images move (subject and metaphor). This fills those caches for every argument, issue, theme
+the Images move (subject and metaphor). This fills those caches for every argument, question, theme
 and visible passage:
   - embeddings of their texts (search, neighbours, the Images subject route),
   - the Images move's abstract concepts (LLM) and their query embeddings (metaphor route),
@@ -23,16 +23,16 @@ def main():
     conn = db.connect()
     t0 = time.time()
     args = api._arg_rows(conn)
-    nodes = conn.execute("SELECT * FROM nodes WHERE kind IN ('issue','theme') AND summary IS NOT NULL").fetchall()
+    nodes = conn.execute("SELECT * FROM nodes WHERE kind IN ('question','theme') AND summary IS NOT NULL").fetchall()
     passages = conn.execute("SELECT * FROM passages WHERE hidden=0").fetchall()
 
-    # embeddings: search texts, holder-free texts, issue/theme texts, passages
+    # embeddings: search texts, holder-free texts, question/theme texts, passages
     db.embed_cached(conn, [api._search_text(r) for r in args + nodes])
     db.embed_cached(conn, api._arg_texts(conn))
     db.embed_cached(conn, [p["text"] for p in passages])
     images.corpus_centroid(conn, lambda: api._arg_texts(conn))
     images._library(conn)  # description, metaphor and picture vectors
-    log(f"warm: embeddings for {len(args)} arguments, {len(nodes)} issues/themes, {len(passages)} passages "
+    log(f"warm: embeddings for {len(args)} arguments, {len(nodes)} questions/themes, {len(passages)} passages "
         f"({fmt_secs(time.time() - t0)})")
 
     # the Images move's concept text for each anchor, exactly as move_images builds it

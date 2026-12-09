@@ -11,16 +11,16 @@ import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
 import { ArgumentNode } from "./nodes/ArgumentNode";
 import { DescriptionNode } from "./nodes/DescriptionNode";
-import { IssueNode } from "./nodes/IssueNode";
+import { QuestionNode } from "./nodes/QuestionNode";
 import { PassageNode } from "./nodes/PassageNode";
 import { ThemeNode } from "./nodes/ThemeNode";
-import { QuestionNode } from "./nodes/QuestionNode";
+import { AskNode } from "./nodes/AskNode";
 import { ResultsPanel } from "./panels/ResultsPanel";
 import { SEED_DRAG_TYPE, SeedsPanel } from "./panels/SeedsPanel";
 import { useGraph } from "./store/graphs";
 
 const nodeTypes = {
-    theme: ThemeNode, issue: IssueNode, argument: ArgumentNode, description: DescriptionNode, passage: PassageNode, note: NoteNode, image: ImageNode, question: QuestionNode, answer: AnswerNode,
+    theme: ThemeNode, question: QuestionNode, argument: ArgumentNode, description: DescriptionNode, passage: PassageNode, note: NoteNode, image: ImageNode, ask: AskNode, answer: AnswerNode,
 };
 const edgeTypes = { relation: RelationEdge };
 

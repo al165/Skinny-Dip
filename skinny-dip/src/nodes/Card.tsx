@@ -15,13 +15,13 @@ import { Handles, MovesToolbar, RemoveButton, Rotated } from "./parts";
 export type TitleTag = "h2" | "h3" | "h4" | "div";
 
 /** How a card shows its DIP node:
- *  - "title": the title alone, with a +/− button that opens its description card (themes, issues);
+ *  - "title": the title alone, with a +/− button that opens its description card (themes, questions);
  *  - "description": that description card, everything but the title;
  *  - "full": title and everything else on one card (arguments, passages and holders). */
 export type CardLayout = "title" | "description" | "full";
 
 /** What every DIP card shares: the frame, the move buttons and Ask. Each node type (ThemeNode,
- *  IssueNode, …) passes its own class, title tag and layout. A title card and its description card hold
+ *  QuestionNode, …) passes its own class, title tag and layout. A title card and its description card hold
  *  the same DIP node, so moves and Ask work the same on either. */
 export function Card({ id, data, selected, className, titleTag, layout }:
     NodeProps<PassageNode> & { className: string, titleTag: TitleTag, layout: CardLayout }) {

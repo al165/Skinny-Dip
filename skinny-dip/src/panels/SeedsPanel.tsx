@@ -2,7 +2,7 @@ import { Panel } from "@xyflow/react";
 import { useMemo, useState, type DragEvent } from "react";
 
 import type { Item, SeedKind } from "../api";
-import { sendOnEnter, useCanvasCentre, useQuestionSpot } from "../lib/hooks";
+import { sendOnEnter, useCanvasCentre, useAskSpot } from "../lib/hooks";
 import { useGraph } from "../store/graphs";
 
 /** The drag payload type of a seed (the item as JSON); App's drop handler reads it. */
@@ -10,7 +10,7 @@ export const SEED_DRAG_TYPE = "application/x-dip-node";
 
 const KINDS: [SeedKind, string][] = [
     ["theme", "Themes"],
-    ["issue", "Issues"],
+    ["question", "Questions"],
     ["argument", "Arguments"],
     // ["holder", "Holders"],   // hidden for now
     ["image", "Images"],
@@ -28,21 +28,21 @@ export function SeedsPanel() {
             </div>
             {open &&
                 <div id="side-panel">
-                    <CorpusQuestion />
+                    <CorpusAsk />
                     <SeedList />
                 </div>}
         </Panel>
     );
 }
 
-function CorpusQuestion() {
+function CorpusAsk() {
     const askCorpus = useGraph(s => s.askCorpus);
-    const questionSpot = useQuestionSpot();
+    const askSpot = useAskSpot();
     const [question, setQuestion] = useState("");
 
     const send = () => {
         if (!question.trim()) return;
-        askCorpus(question, questionSpot());
+        askCorpus(question, askSpot());
         setQuestion("");
     };
 

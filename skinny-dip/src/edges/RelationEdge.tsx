@@ -53,8 +53,10 @@ export function RelationEdge({ id, source, target, markerEnd, style, data }: Edg
         <>
             <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
             {icon &&
-                <image className="edge-icon" href={icon} x={ix - ICON_W / 2} y={iy - ICON_H / 2}
-                    width={ICON_W} height={ICON_H} preserveAspectRatio="xMidYMid meet" />}
+                <g transform={`translate(${ix} ${iy}) rotate(${data.icon.rotation}) scale(${data.icon.scale})`}>
+                    <image className="edge-icon" href={icon} x={-ICON_W / 2} y={-ICON_H / 2}
+                        width={ICON_W} height={ICON_H} preserveAspectRatio="xMidYMid meet" />
+                </g>}
             {/* {relation?.label && */}
             {/*     <EdgeLabelRenderer> */}
             {/*         <div className="edge-label nodrag nopan" title={`${data?.why ?? ""} · score ${data?.score ?? ""}`} */}

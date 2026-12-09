@@ -2,7 +2,7 @@
 import { MarkerType, type XYPosition } from "@xyflow/react";
 
 import { runAction, runImagePassages, type Item } from "../api";
-import { descriptionId, IMAGE_Z, randomRotation } from "../lib/canvas";
+import { descriptionId, IMAGE_Z, randomIconTransform, randomRotation } from "../lib/canvas";
 import { RELATION_STYLE } from "../relations";
 import {
     cardType, isImage, isPassage,
@@ -74,7 +74,7 @@ export function makeEdge(source: string, target: string, relation: Relation, r: 
         sourceHandle: style.sourceHandle,
         targetHandle: style.targetHandle,
         type: "relation",
-        data: { relation, why: r.why, score: r.score },
+        data: { relation, why: r.why, score: r.score, icon: randomIconTransform() },
         markerEnd: style.markerProps === null ? undefined
             : {
                 type: MarkerType.Arrow,

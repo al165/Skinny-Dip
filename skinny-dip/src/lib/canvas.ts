@@ -35,3 +35,12 @@ const ROTATION_AMOUNT = 15;
 
 /** A small random tilt (±7.5°) so cards on the canvas look placed by hand. */
 export const randomRotation = () => Math.random() * ROTATION_AMOUNT - ROTATION_AMOUNT / 2;
+
+const ICON_ROTATION_AMOUNT = 90;
+const ICON_SCALE_AMOUNT = 0.4;
+
+/** A small random tilt (±12°) and size (85–115%) for a relation edge's icon, so the icons look hand-placed too. */
+export const randomIconTransform = () => ({
+    rotation: Math.random() * ICON_ROTATION_AMOUNT - ICON_ROTATION_AMOUNT / 2,
+    scale: 1 + Math.random() * ICON_SCALE_AMOUNT - ICON_SCALE_AMOUNT / 2,
+});

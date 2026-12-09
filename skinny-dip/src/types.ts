@@ -115,5 +115,6 @@ export const isAnswer = (n: NodeType): n is AnswerNode => n.type === "answer";
 
 // --- edges -------------------------------------------------------------------------------
 
-export type RelationEdgeData = { relation: Relation, why: string, score: number };
+/** `icon`: the random tilt (degrees) and scale its relation icon was given when the edge was made. */
+export type RelationEdgeData = { relation: Relation, why: string, score: number, icon: { rotation: number, scale: number } };
 export type RelationEdge = Edge<RelationEdgeData, "relation">;

@@ -614,13 +614,27 @@ a:visited {
 }
 
 .note,
-.clear {
+.clear,
+.board {
     padding: 6px 12px;
     border: 1px solid var(--border);
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow-light);
+}
+
+/* why a board file couldn't be opened (BoardButtons); click to dismiss */
+.board-error {
+    max-width: 220px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--notice);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--notice);
+    font-size: 0.85em;
+    cursor: pointer;
 }
 
 /* ── Note node ──────────────────────────────────────────── */

@@ -5,7 +5,7 @@ import { useCallback, useEffect, type DragEvent } from "react";
 import type { Item } from "./api";
 import { RelationEdge } from "./edges/RelationEdge";
 import { AnswerNode } from "./nodes/AnswerNode";
-import { useCanvasCentre } from "./lib/hooks";
+import { useBoardAutosave, useCanvasCentre } from "./lib/hooks";
 import { Tooltips } from "./lib/Tooltip";
 import { ImageNode } from "./nodes/ImageNode";
 import { NoteNode } from "./nodes/NoteNode";
@@ -15,8 +15,10 @@ import { QuestionNode } from "./nodes/QuestionNode";
 import { PassageNode } from "./nodes/PassageNode";
 import { ThemeNode } from "./nodes/ThemeNode";
 import { AskNode } from "./nodes/AskNode";
+import { BoardButtons } from "./panels/BoardButtons";
 import { ResultsPanel } from "./panels/ResultsPanel";
 import { SEED_DRAG_TYPE, SeedsPanel } from "./panels/SeedsPanel";
+import { STARTUP_BOARD } from "./store/board";
 import { useGraph } from "./store/graphs";
 
 const nodeTypes = {
@@ -71,6 +73,7 @@ function Canvas() {
     const clear = useGraph(s => s.clear);
     const setSideOpen = useGraph(s => s.setSideOpen);
     const { screenToFlowPosition } = useReactFlow();
+    const onMoveEnd = useBoardAutosave();
 
     const onDragNoteStart = (e: DragEvent) => {
         e.dataTransfer.setData(NOTE_DRAG_TYPE, "note");
@@ -113,6 +116,8 @@ function Canvas() {
             onEdgesChange={onEdgesChange}
             onDragOver={onDragOver}
             onDrop={onDrop}
+            onMoveEnd={onMoveEnd}
+            defaultViewport={STARTUP_BOARD?.viewport}
             nodesConnectable={false}
             colorMode="system"
             minZoom={0.5}
@@ -125,6 +130,7 @@ function Canvas() {
             <ResultsPanel />
             <Panel id="canvas-buttons" position="top-right">
                 {nodes.length > 0 && <button className="clear" onClick={clear} data-tip="Clear the canvas">clear</button>}
+                <BoardButtons />
                 <button className="note" draggable onDragStart={onDragNoteStart} onClick={onClickNote} data-tip="Click or drag to add a text note">+ note</button>
             </Panel>
         </ReactFlow>

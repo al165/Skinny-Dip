@@ -118,6 +118,9 @@ export const MOVES: Record<string, readonly PassageRelation[]> = Object.fromEntr
 /** An API path as a URL the browser can load (the API sits under BASE, not at the page root). */
 export const apiUrl = (path: string) => BASE + path;
 
+/** The URL of an image library picture (the server's /image-file/{slug}). */
+export const imageFileUrl = (slug: string) => apiUrl(`/image-file/${slug}`);
+
 /** Fetch JSON from the API; a failed request throws with the server's `detail` when it sent one. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(BASE + path, init);

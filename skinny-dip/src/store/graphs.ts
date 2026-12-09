@@ -14,6 +14,7 @@ import {
     isAnswer, isImage, isNote, isPassage,
     type AnswerData, type AnswerNode, type NodeType, type NoteData, type PassageData, type AskNode, type Relation, type RelationEdge,
 } from "../types";
+import { STARTUP_BOARD, type BoardContent } from "./board";
 import { descriptionNode, fetchAction, imageNode, makeEdge, noteNode, passageNode, toPassageData } from "./build";
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -87,6 +88,8 @@ type Store = {
 
     removeNode: (flowId: string) => void,
     clear: () => void,
+    /** Replace the canvas with a saved board (see board.ts); the caller sets the viewport. */
+    loadBoard: (board: Omit<BoardContent, "viewport">) => void,
 };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -166,8 +169,9 @@ export const useGraph = create<Store>((set, get) => {
     });
 
     return {
-        nodes: [],
-        edges: [],
+        // The page starts with the autosaved board, if there is one.
+        nodes: STARTUP_BOARD?.nodes ?? [],
+        edges: STARTUP_BOARD?.edges ?? [],
         focus: null,
         onNodesChange: (changes) => set({ nodes: applyNodeChanges(changes, get().nodes) }),
         onEdgesChange: (changes) => set({ edges: applyEdgeChanges(changes, get().edges) }),
@@ -206,7 +210,7 @@ export const useGraph = create<Store>((set, get) => {
 
         results: {},
         picker: null,
-        chosen: {},
+        chosen: STARTUP_BOARD?.chosen ?? {},
 
         addSeed: (item, position) => {
             if (item.role === "image") {
@@ -378,5 +382,7 @@ export const useGraph = create<Store>((set, get) => {
         },
 
         clear: () => set({ nodes: [], edges: [], chosen: {}, picker: null }),
+
+        loadBoard: ({ nodes, edges, chosen }) => set({ nodes, edges, chosen, picker: null, focus: null }),
     };
 });

@@ -72,3 +72,19 @@ src/
   (Enter sends, Shift+Enter is a new line), then every source used, cited first; clicking one adds
   it to the canvas like a chip.
 - Answers are cached on the server, so asking the same thing again is instant.
+
+## Saving boards
+
+`store/board.ts`, buttons in `panels/BoardButtons.tsx`, autosave hook `useBoardAutosave` in
+`lib/hooks.ts`.
+
+- **save** downloads the board as `skinny-dip-board-<date>.json`; **open** replaces the canvas
+  with a saved one (asking first if the canvas isn't empty).
+- **Autosave:** the same JSON goes to `localStorage` (`skinny-dip:board`) a second after any
+  change or pan, and when the page closes. The page starts with it, so a reload keeps the board.
+- A board is self-contained: each node keeps its copy of the card, note or answer, so it opens as
+  saved, offline too. It holds nodes, edges, `chosen` and the viewport; selection, measured sizes,
+  moves in progress and the results cache are left out. An answer still being asked is saved as a
+  draft. Picture URLs are rebuilt from the slug, so boards move between machines.
+- The file has a `version`. When the saved shape changes, bump `BOARD_VERSION` and add a step to
+  `MIGRATIONS` that brings the previous version up, so older files still open.

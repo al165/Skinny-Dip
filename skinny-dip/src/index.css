@@ -613,6 +613,11 @@ a:visited {
     gap: 4px;
 }
 
+a.board {
+    text-align: center;
+    text-decoration: none;
+}
+
 .note,
 .clear,
 .board {

@@ -31,11 +31,11 @@ from pathlib import Path
 import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from dipa import config, db, images, llm, wiki
+from dipa import config, db, graph, images, llm, wiki
 from dipa.ingest.s6_summarise import reception
 from dipa.ingest.s7_tree import holder_free
 
@@ -717,6 +717,36 @@ def ask_endpoint(body: AskIn, conn=Depends(get_conn)):
         raise HTTPException(400, str(e)) from e
     except llm.LLMError as e:
         raise HTTPException(503, f"local model unavailable: {e}") from e
+
+
+# --- graph explorer (dipa/graph.py, dipa/static/graph.html) ---------------------------------
+
+_graph_cache: dict = {}
+
+
+def _graph_json() -> tuple[bytes, str]:
+    """The whole-corpus graph as JSON, rebuilt when the database file changes (wiki edits included)."""
+    st = config.DB_PATH.stat()
+    key = f"{st.st_mtime_ns:x}-{st.st_size:x}"
+    if _graph_cache.get("key") != key:
+        body = json.dumps(graph.export(config.DB_PATH), ensure_ascii=False, separators=(",", ":")).encode()
+        _graph_cache.update(key=key, body=body)
+    return _graph_cache["body"], f'"{key}"'
+
+
+@app.get("/graph", response_class=HTMLResponse, include_in_schema=False)
+def graph_page():
+    """The graph explorer; it fetches graph.json from beside itself (/graph.json, or /api/graph.json behind a proxy)."""
+    return HTMLResponse(graph.build_page(), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/graph.json", include_in_schema=False)
+def graph_data(if_none_match: str | None = Header(None)):
+    body, etag = _graph_json()
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
 
 
 # --- listing, search, holders ---------------------------------------------------------------

@@ -15,9 +15,13 @@ python -m dipa.ingest.run --stages 5,6,7,8,9         # corpus stages only
 python -m dipa.ingest.run --stages 10                # image library
 python -m dipa.wiki sync | write | apply             # wiki from the shell
 python -m dipa.report                                # <data>/reports/
+python -m dipa.graph [--single]                      # <data>/graph/: graph explorer; --single = one shareable file
 DIP_DATA_DIR=data-full uvicorn dipa.api:app --port 8001
 cd skinny-dip && DIP_API_TARGET=http://localhost:8001 npx vite --port 5174
 ```
+
+The graph explorer (`dipa/static/graph.html`) is served by the API at `/graph` + `/graph.json`;
+skinny-dip proxies both (vite.config.ts, nginx.conf) and links to it ("map").
 
 The canvas's Ask panel calls `POST /ask` (RAG over the card, questions/themes, arguments and
 passages; answers cite short labels, mapped back to ids). Docs: README "Ask".

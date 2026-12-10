@@ -13,6 +13,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
+      // The graph explorer (dipa/static/graph.html) and its data, served by the API.
+      '^/graph(\\.json)?$': {
+        target: process.env.DIP_API_TARGET ?? 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
   },
 })

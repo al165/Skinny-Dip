@@ -131,6 +131,7 @@ function Canvas() {
             <Panel id="canvas-buttons" position="top-right">
                 {nodes.length > 0 && <button className="clear" onClick={clear} data-tip="Clear the canvas">clear</button>}
                 <BoardButtons />
+                <a className="board" href="/graph" data-tip="The whole corpus as one graph: themes, questions, arguments and their relations">map</a>
                 <button className="note" draggable onDragStart={onDragNoteStart} onClick={onClickNote} data-tip="Click or drag to add a text note">+ note</button>
             </Panel>
         </ReactFlow>

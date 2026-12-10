@@ -330,6 +330,33 @@ A copy of dip-memory's skinny-dip, changed for arguments (see `skinny-dip/README
   ("Ask about this"), or about the whole corpus (the "ask" button, top right). See
   `skinny-dip/README.md`.
 
+## Graph explorer (`dipa/graph.py`)
+
+A whole-corpus map: themes, questions and arguments as a force-directed graph, with holders and
+documents as optional layers and the stage 8 relations as coloured lines (contradicts dashed).
+Click a node to read it and follow its links; search finds arguments, questions, holders and
+documents. Read-only.
+
+**In skinny-dip:** the canvas's "map" button opens `/graph`. The API serves the page there
+(`GET /graph`, d3 inlined) and the data at `GET /graph.json`, rebuilt whenever the database file
+changes (so wiki edits show up) and revalidated by ETag. Vite (`vite.config.ts`) and nginx
+(`nginx.conf`) proxy both paths to the API; the page links back to the canvas when served there.
+
+**As files**, without the API:
+
+```bash
+DIP_DATA_DIR=data-full python -m dipa.graph     # writes data-full/graph/{index.html,graph.json}
+cd data-full/graph && python -m http.server 8002
+DIP_DATA_DIR=data-full python -m dipa.graph --single   # data-full/graph/argument-map.html: one file to share
+```
+
+`--single` inlines the graph and d3 (`dipa/static/d3.v7.9.0.min.js`, the same build the page loads
+from cdnjs), so the file opens straight from disk and works offline. It is a snapshot: re-export
+after a rebuild.
+
+The page is `dipa/static/graph.html`. SHARED_WITH and CONTRADICTS pairs (stored both ways) are kept
+once. Arguments with no question hang off a dashed "Not placed under a question yet" hub.
+
 ## Editable wiki
 
 `<data>/wiki/` is where people curate the debate map. Edit the files directly or in the editor

@@ -1,8 +1,9 @@
 import { Panel } from "@xyflow/react";
-import { useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState, type CSSProperties, type DragEvent } from "react";
 
 import type { Item, SeedKind } from "../api";
 import { sendOnEnter, useCanvasCentre, useAskSpot } from "../lib/hooks";
+import { fallbackHue } from "../lib/themeColours";
 import { useGraph } from "../store/graphs";
 
 /** The drag payload type of a seed (the item as JSON); App's drop handler reads it. */
@@ -71,6 +72,7 @@ function SeedList() {
     const error = useGraph(s => s.seedsError);
     const kind = useGraph(s => s.seedKind);
     const loadSeeds = useGraph(s => s.loadSeeds);
+    const hues = useGraph(s => s.themeHues);
     const [query, setQuery] = useState("");
 
     const shown = useMemo(() => {
@@ -115,8 +117,14 @@ function SeedList() {
                         <div className="seed-title">{item.title}</div>
                         {item.credit && <div className="seed-credit">{item.credit}</div>}
                     </div>
+                ) : item.kind === "theme" ? (
+                    // in the theme's own colour, as its glow on the canvas (same hue as ThemeNode)
+                    <div key={item.id} className="seed seed-theme" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} data-tip={item.text}
+                        style={{ "--theme-hue": hues[item.id] ?? fallbackHue(item.id) } as CSSProperties}>
+                        <div className="seed-text">{item.title}</div>
+                    </div>
                 ) : (
-                    <div key={item.id} className="seed" draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} data-tip={item.text}>
+                    <div key={item.id} className={`seed seed-${item.kind}`} draggable onDragStart={e => onDragStart(e, item)} onClick={() => onClick(item)} data-tip={item.text}>
                         <div className="seed-text">{item.title}</div>
                     </div>
                 ))}

@@ -41,6 +41,12 @@
     --arrow: #444444;
     --seed: #3A5E48;
     --seed-text: #fff;
+    /* Theme colours: one hue per theme (--theme-hue, lib/themeColours.ts) at a shared lightness and
+       strength, for the glow on the canvas and the theme seeds in the panel. Text on them stays dark
+       in both colour schemes, since the colour is light in both. */
+    --theme-l: 74%;
+    --theme-c: 0.17;
+    --theme-text: #08060d;
     --notice: #9a3412;
     --shadow: rgba(0, 0, 0, 0.3) 0 10px 15px -3px, rgba(0, 0, 0, 0.15) 0 4px 6px -2px;
     --shadow-light: rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
@@ -189,6 +195,20 @@ a:visited {
 
 .seed:active {
     cursor: grabbing;
+}
+
+/* An argument seed in the plain card style of its node (.passage-node / .argument-node). */
+.seed.seed-argument {
+    background: var(--surface);
+    color: var(--text-h);
+    border: 1px solid var(--border);
+    border-radius: 0;
+}
+
+/* A theme seed in its theme's colour (--theme-hue set by SeedList), matching its glow on the canvas. */
+.seed.seed-theme {
+    background: oklch(var(--theme-l) var(--theme-c) var(--theme-hue));
+    color: var(--theme-text);
 }
 
 .seed-text {
@@ -422,20 +442,39 @@ a:visited {
 }
 
 /* --theme-hue is set per theme by ThemeNode (lib/themeColours.ts). oklch keeps every hue at the same
-   lightness and strength, so no theme's glow looks brighter than another's. */
+   lightness and strength, so no theme's glow looks brighter than another's. The shape is 4 overlapping
+   ellipses placed per theme (--bN* from ThemeNode's blobVars); start alpha is lower than a single
+   gradient would need because they add up where they overlap. */
 .glow {
     --theme-hue: 330;
-    --glow-color-start: oklch(74% 0.17 var(--theme-hue) / 0.8);
-    --glow-color-end: oklch(74% 0.17 var(--theme-hue) / 0);
+    --glow-color-start: oklch(var(--theme-l) var(--theme-c) var(--theme-hue) / 0.55);
+    --glow-color-end: oklch(var(--theme-l) var(--theme-c) var(--theme-hue) / 0);
     width: 300%;
     aspect-ratio: 1.0;
     position: absolute;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    background: radial-gradient(50% 50% at 50% 50%, var(--glow-color-start) 0%, var(--glow-color-end) 100%);
-    filter: blur(5em);
     pointer-events: none;
+}
+
+/* The grain is a mask, which CSS applies after the filter, so the blur can't smooth it away and it
+   fades out with the glow's own shape. It's a PNG tile (scripts/make_grain.py: strength, opacity),
+   not an SVG feTurbulence data URI: Chromium re-renders SVG noise at every zoom step, which made
+   zooming visibly janky. Raise mask-size for coarser grain. The box overhangs the glow by 20% so
+   the mask (clipped to the box) doesn't cut the blur off in a straight line. */
+.glow::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    background:
+        radial-gradient(var(--b1w, 40%) var(--b1h, 40%) at var(--b1x, 50%) var(--b1y, 50%), var(--glow-color-start), var(--glow-color-end)),
+        radial-gradient(var(--b2w, 30%) var(--b2h, 30%) at var(--b2x, 50%) var(--b2y, 50%), var(--glow-color-start), var(--glow-color-end)),
+        radial-gradient(var(--b3w, 30%) var(--b3h, 30%) at var(--b3x, 50%) var(--b3y, 50%), var(--glow-color-start), var(--glow-color-end)),
+        radial-gradient(var(--b4w, 30%) var(--b4h, 30%) at var(--b4x, 50%) var(--b4y, 50%), var(--glow-color-start), var(--glow-color-end));
+    filter: blur(5em);
+    mask-image: url("./assets/grain.png");
+    mask-size: 256px;
 }
 
 .theme-node .title,

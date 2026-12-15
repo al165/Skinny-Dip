@@ -103,7 +103,24 @@ export type ImageData = {
 };
 export type ImageNode = Node<ImageData, "image">;
 
-export type NodeType = PassageNode | NoteNode | ImageNode | AskNode | AnswerNode;
+/** "loading": the move is being fetched; "ready": its results are listed (or `notice` says why there are none). */
+export type ResultsStatus = "loading" | "ready";
+
+/** The results of one move, listed in a node placed where the chosen result will go; picking one turns this
+ *  node into it. Transient: it lives only while selected (clicking away removes it) and is never saved. */
+export type ResultsData = {
+    /** Flow id of the node the move was run on. */
+    sourceId: string,
+    relation: Relation,
+    /** Key into the store's `results` cache. */
+    key: string,
+    status: ResultsStatus,
+    /** Why there are no results (none found, offline fallback, server error). */
+    notice: string | null,
+};
+export type ResultsNode = Node<ResultsData, "results">;
+
+export type NodeType = PassageNode | NoteNode | ImageNode | AskNode | AnswerNode | ResultsNode;
 
 // Type guards. `n.type === "passage"` narrows under TS 7 (tsc -b) but not under TS 6 (vtsls in the editor),
 // because xyflow's Node is an intersection with a conditional type. Guards narrow on both.
@@ -112,6 +129,7 @@ export const isPassage = (n: NodeType): n is PassageNode => CARD_TYPES.has(n.typ
 export const isNote = (n: NodeType): n is NoteNode => n.type === "note";
 export const isImage = (n: NodeType): n is ImageNode => n.type === "image";
 export const isAnswer = (n: NodeType): n is AnswerNode => n.type === "answer";
+export const isResults = (n: NodeType): n is ResultsNode => n.type === "results";
 
 // --- edges -------------------------------------------------------------------------------
 

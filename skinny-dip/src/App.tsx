@@ -15,14 +15,14 @@ import { QuestionNode } from "./nodes/QuestionNode";
 import { PassageNode } from "./nodes/PassageNode";
 import { ThemeNode } from "./nodes/ThemeNode";
 import { AskNode } from "./nodes/AskNode";
+import { ResultsNode } from "./nodes/ResultsNode";
 import { BoardButtons } from "./panels/BoardButtons";
-import { ResultsPanel } from "./panels/ResultsPanel";
 import { SEED_DRAG_TYPE, SeedsPanel } from "./panels/SeedsPanel";
 import { STARTUP_BOARD } from "./store/board";
 import { useGraph } from "./store/graphs";
 
 const nodeTypes = {
-    theme: ThemeNode, question: QuestionNode, argument: ArgumentNode, description: DescriptionNode, passage: PassageNode, note: NoteNode, image: ImageNode, ask: AskNode, answer: AnswerNode,
+    theme: ThemeNode, question: QuestionNode, argument: ArgumentNode, description: DescriptionNode, passage: PassageNode, note: NoteNode, image: ImageNode, ask: AskNode, answer: AnswerNode, results: ResultsNode,
 };
 const edgeTypes = { relation: RelationEdge };
 
@@ -31,30 +31,42 @@ const NOTE_DRAG_TYPE = "application/x-dip-note";
 
 /** How long the pan to a node an action added takes (ms); none when the system asks for reduced motion. */
 const FOCUS_PAN_MS = 400;
+/** A fitted node (store `focus.fit`) fills the view up to this margin (a fraction of the view on each side),
+ *  and is never zoomed in past FIT_MAX_ZOOM, so a short node (a results node saying "no results") doesn't
+ *  fill the screen. */
+const FIT_PADDING = 0.12;
+const FIT_MAX_ZOOM = 1.4;
 
-/** Centre the canvas on the node an action just added (store `focus`), keeping the zoom. A new node is
- *  measured a frame or two after it is added, so this waits for that before reading its size. */
+/** Centre the canvas on the node an action just added (store `focus`), keeping the zoom, or with `fit`, zoomed
+ *  to fit it. A node is measured a frame or two after it's added or its content changes (a results node's
+ *  list coming in), so this waits until its measured size is there and has held for a frame. */
 function FocusOnAction() {
     const focus = useGraph(s => s.focus);
-    const { getInternalNode, getZoom, setCenter } = useReactFlow();
+    const { getInternalNode, getZoom, setCenter, fitView } = useReactFlow();
 
     useEffect(() => {
         if (!focus) return;
-        let frame = 0, tries = 0;
+        let frame = 0, tries = 0, last = "";
         const go = () => {
             const node = getInternalNode(focus.id);
             const { width, height } = node?.measured ?? {};
-            if (!node || !width || !height) {
+            const size = `${width}x${height}`;
+            if (!node || !width || !height || size !== last) {
+                last = size;
                 if (++tries < 30) frame = requestAnimationFrame(go);
                 return;
             }
+            const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : FOCUS_PAN_MS;
+            if (focus.fit) {
+                fitView({ nodes: [{ id: focus.id }], padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM, duration });
+                return;
+            }
             const { x, y } = node.internals.positionAbsolute;
-            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            setCenter(x + width / 2, y + height / 2, { zoom: getZoom(), duration: reduced ? 0 : FOCUS_PAN_MS });
+            setCenter(x + width / 2, y + height / 2, { zoom: getZoom(), duration });
         };
         frame = requestAnimationFrame(go);
         return () => cancelAnimationFrame(frame);
-    }, [focus, getInternalNode, getZoom, setCenter]);
+    }, [focus, getInternalNode, getZoom, setCenter, fitView]);
 
     return null;
 }
@@ -127,7 +139,6 @@ function Canvas() {
             <Controls />
             {/* <MiniMap pannable zoomable /> */}
             <SeedsPanel />
-            <ResultsPanel />
             <Panel id="canvas-buttons" position="top-right">
                 {nodes.length > 0 && <button className="clear" onClick={clear} data-tip="Clear the canvas">clear</button>}
                 <BoardButtons />

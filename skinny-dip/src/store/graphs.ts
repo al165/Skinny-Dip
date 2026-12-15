@@ -1,5 +1,5 @@
 // The canvas state (zustand): nodes and edges, the seeds list, cached move results, and the
-// results panel. Node and edge constructors are in build.ts.
+// results nodes that list them. Node and edge constructors are in build.ts.
 import { applyEdgeChanges, applyNodeChanges, type OnEdgesChange, type OnNodesChange, type XYPosition } from "@xyflow/react";
 import { create } from "zustand";
 
@@ -11,28 +11,20 @@ import { descriptionId, flowId, imageFlowId, randomRotation, resultFlowId, selec
 import { themeHues } from "../lib/themeColours";
 import { NODE_WIDTH, RELATION_STYLE } from "../relations";
 import {
-    isAnswer, isImage, isNote, isPassage,
+    isAnswer, isImage, isNote, isPassage, isResults,
     type AnswerData, type AnswerNode, type NodeType, type NoteData, type PassageData, type AskNode, type Relation, type RelationEdge,
+    type ResultsData, type ResultsNode,
 } from "../types";
 import { STARTUP_BOARD, type BoardContent } from "./board";
 import { descriptionNode, fetchAction, imageNode, makeEdge, noteNode, passageNode, toPassageData } from "./build";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
-/** The results panel: the results of one move run on one node. */
-export type Picker = {
-    sourceId: string,
-    relation: Relation,
-    /** Key into `results`. */
-    key: string,
-    status: Status,
-    notice: string | null,
-};
-
 type Store = {
     nodes: NodeType[],
-    /** The node an action just added (or went back to), for the canvas to pan to; `n` makes each request new. */
-    focus: { id: string, n: number } | null,
+    /** The node an action just added (or went back to), for the canvas to pan to; `n` makes each request new.
+     *  `fit`: also zoom so the whole node fills the view (results nodes, once their list is in). */
+    focus: { id: string, n: number, fit?: boolean } | null,
     edges: RelationEdge[],
     onNodesChange: OnNodesChange<NodeType>,
     onEdgesChange: OnEdgesChange<RelationEdge>,
@@ -49,9 +41,7 @@ type Store = {
     /** Move results per `${dipId}:${relation}` (images: `${flowId}:${relation}`), cached so reopening the same
      *  move doesn't refetch. */
     results: Record<string, ActionResult[]>,
-    /** The move whose results are shown in the results panel, or null when it's closed. */
-    picker: Picker | null,
-    /** Flow ids added per `${sourceFlowId}:${relation}`: what "added" means in the results panel and how
+    /** Flow ids added per `${sourceFlowId}:${relation}`: what "added" means in a results node and how
      *  siblings are placed. Kept apart from edges because links to image nodes are not drawn. */
     chosen: Record<string, string[]>,
 
@@ -64,11 +54,12 @@ type Store = {
     updateNote: (flowId: string, data: Partial<NoteData>) => void,
     /** Raise a note's height to `height` px if it is shorter; never shrinks it. */
     growNote: (flowId: string, height: number) => void,
-    /** Run a move on a node and open the results panel; nothing is added until `choose`. */
+    /** Run a move on a node: places a results node (types.ts ResultsData) where the chosen result will go,
+     *  listing the results once they're in. Nothing is added until `choose`. A move with exactly one result
+     *  adds it straight away. One results node at a time: a new move replaces the open one. */
     expand: (flowId: string, relation: Relation) => Promise<void>,
-    /** Add the chosen result to the canvas, linked to the picker's source node, and close the panel. */
-    choose: (result: ActionResult) => void,
-    closePicker: () => void,
+    /** Turn results node `resultsId` into the chosen result, in its place, linked from the move's source. */
+    choose: (resultsId: string, result: ActionResult) => void,
 
     /** Whether the seeds panel on the left is expanded; it collapses when a seed is dropped or a question asked. */
     sideOpen: boolean,
@@ -109,8 +100,8 @@ export const useGraph = create<Store>((set, get) => {
                         : isImage(n) ? { ...n, data: { ...n.data, pending } } : n),
         });
 
-    /** Ask the canvas to centre `id` (see FocusOnAction in App.tsx). */
-    const focusOn = (id: string) => set({ focus: { id, n: (get().focus?.n ?? 0) + 1 } });
+    /** Ask the canvas to centre `id`, and with `fit` zoom to it too (see FocusOnAction in App.tsx). */
+    const focusOn = (id: string, fit = false) => set({ focus: { id, n: (get().focus?.n ?? 0) + 1, fit } });
 
     /** Add `node` to the canvas, or, if a node with its id is already there, select and centre that one. */
     const addOrSelect = (node: NodeType) => {
@@ -122,8 +113,9 @@ export const useGraph = create<Store>((set, get) => {
     };
 
     /** Add `result` to the canvas linked from `sourceId` by `relation`, converging on the node if it's already
-     *  there. Shared by the results panel and the answer nodes' citations. */
-    const link = (sourceId: string, relation: Relation, result: ActionResult) => {
+     *  there. A new node goes at `at` if given (where its results node was), else where the relation places
+     *  it. Shared by the results nodes and the answer nodes' citations. */
+    const link = (sourceId: string, relation: Relation, result: ActionResult, at?: XYPosition) => {
         const { nodes, edges, chosen } = get();
         const parent = nodes.find(n => n.id === sourceId);
         if (!parent) return;
@@ -143,7 +135,7 @@ export const useGraph = create<Store>((set, get) => {
             // Converge: link to the node that's already on the canvas and select it.
             newNodes = selectOnly(nodes, targetId);
         } else {
-            const position = RELATION_STYLE[relation].place(parent.position, sizeOf(parent), linked.length);
+            const position = at ?? RELATION_STYLE[relation].place(parent.position, sizeOf(parent), linked.length);
             const node = isPic
                 ? imageNode(targetId, position, result, apiUrl(result.url ?? ""))
                 : passageNode(targetId, position, toPassageData(result));
@@ -158,6 +150,9 @@ export const useGraph = create<Store>((set, get) => {
         });
         focusOn(targetId);
     };
+
+    const patchResults = (id: string, data: Partial<ResultsData>) =>
+        set({ nodes: get().nodes.map((n): NodeType => n.id === id && isResults(n) ? { ...n, data: { ...n.data, ...data } } : n) });
 
     const patchAnswer = (id: string, data: Partial<AnswerData>) =>
         set({ nodes: get().nodes.map((n): NodeType => n.id === id && isAnswer(n) ? { ...n, data: { ...n.data, ...data } } : n) });
@@ -209,7 +204,6 @@ export const useGraph = create<Store>((set, get) => {
         },
 
         results: {},
-        picker: null,
         chosen: STARTUP_BOARD?.chosen ?? {},
 
         addSeed: (item, position) => {
@@ -258,22 +252,34 @@ export const useGraph = create<Store>((set, get) => {
             // Results are a property of the DIP node, so passages key the cache by dipId: a seed's title and
             // description cards (two flow ids, one DIP node) share it. Images key it by flow id (one per slug).
             const key = `${isPassage(source) ? source.data.dipId : sourceId}:${relation}`;
-            set({ picker: { sourceId, relation, key, status: "ready", notice: null } });
+            const noneFound = `No ${relation} results for this ${isPassage(source) ? source.data.kind : "image"}.`;
 
             const cached = get().results[key];
-            if (cached) {
-                if (cached.length === 1) get().choose(cached[0]);  // one result: add it, no panel
+            if (cached?.length === 1) {
+                link(sourceId, relation, cached[0]);  // one result: add it, no list
                 return;
             }
 
-            // Only update the picker if it still shows this request (the user may have opened another meanwhile).
-            const stillShown = () => {
-                const cur = get().picker;
-                return cur?.key === key && cur.sourceId === sourceId;
+            // One results node at a time. It goes where the chosen result will: the relation's next slot.
+            const open = get().nodes.find(isResults);
+            if (open) get().removeNode(open.id);
+            const id = `results-${crypto.randomUUID()}`;
+            const siblings = get().chosen[`${sourceId}:${relation}`]?.length ?? 0;
+            const node: ResultsNode = {
+                id, type: "results", selected: true,
+                position: RELATION_STYLE[relation].place(source.position, sizeOf(source), siblings),
+                data: { sourceId, relation, key, status: cached ? "ready" : "loading", notice: cached?.length === 0 ? noneFound : null },
             };
-            const patchPicker = (p: Partial<Picker>) => { if (stillShown()) set({ picker: { ...get().picker!, ...p } }); };
+            // Linked like the result will be (no edges from images, as in `link`), so it's clear what it lists.
+            const edge = isImage(source) ? [] : [makeEdge(sourceId, id, relation, { why: RELATION_STYLE[relation].hint, score: 1 })];
+            set({ nodes: [...selectOnly(get().nodes), node], edges: [...get().edges, ...edge] });
+            // Zoom to it once there's something to read; while it loads it's small, so only centre it.
+            focusOn(id, !!cached);
+            if (cached) return;
 
-            patchPicker({ status: "loading" });
+            // The user may have clicked away (removing the node) or run another move while this one was out.
+            const stillOpen = () => get().nodes.some(n => n.id === id);
+
             setPending(sourceId, relation);
             if (isPassage(source)) patchPassage(sourceId, { notice: null });
             try {
@@ -281,31 +287,33 @@ export const useGraph = create<Store>((set, get) => {
                 const selfId = isPassage(source) ? source.data.dipId : null;
                 const results = res.results.filter(r => (r.type === "node" || r.type === "image") && r.id !== selfId);
                 set({ results: { ...get().results, [key]: results } });
-                if (results.length === 1 && stillShown()) {
-                    get().choose(results[0]);  // one result: add it straight away, no panel
+                if (!stillOpen()) return;
+                if (results.length === 1) {
+                    get().choose(id, results[0]);  // one result: it takes the results node's place straight away
                     return;
                 }
-                patchPicker({
+                patchResults(id, {
                     status: "ready",
                     notice: results.length ? null : res.meta?.fallback_error
-                        ? `No ${relation} results (${res.meta.fallback_error})`
-                        : `No ${relation} results for this ${isPassage(source) ? source.data.kind : "image"}.`,
+                        ? `No ${relation} results (${res.meta.fallback_error})` : noneFound,
                 });
+                focusOn(id, true);
             } catch (e) {
-                patchPicker({ status: "error", notice: `${relation} failed: ${errorText(e)}` });
+                if (!stillOpen()) return;
+                patchResults(id, { status: "ready", notice: `${relation} failed: ${errorText(e)}` });
+                focusOn(id, true);
             } finally {
                 setPending(sourceId, null);
             }
         },
 
-        choose: (result) => {
-            const picker = get().picker;
-            if (!picker) return;
-            link(picker.sourceId, picker.relation, result);
-            set({ picker: null });
+        choose: (resultsId, result) => {
+            const node = get().nodes.find(n => n.id === resultsId);
+            if (!node || !isResults(node)) return;
+            const { sourceId, relation } = node.data;
+            get().removeNode(resultsId);
+            link(sourceId, relation, result, node.position);
         },
-
-        closePicker: () => set({ picker: null }),
 
         sideOpen: true,
         setSideOpen: (sideOpen) => set({ sideOpen }),
@@ -370,19 +378,28 @@ export const useGraph = create<Store>((set, get) => {
             link(answerId, "cites", { ...result, why: `${result.why} · cited as [${result.label}]` }),
 
         removeNode: (id) => {
-            const { nodes, edges, chosen, picker } = get();
+            const { nodes, edges, chosen } = get();
+            // A results node goes with the node its move was run on.
+            const gone = new Set([id, ...nodes.filter(n => isResults(n) && n.data.sourceId === id).map(n => n.id)]);
             set({
-                nodes: nodes.filter(n => n.id !== id),
-                edges: edges.filter(e => e.source !== id && e.target !== id),
+                nodes: nodes.filter(n => !gone.has(n.id)),
+                edges: edges.filter(e => !gone.has(e.source) && !gone.has(e.target)),
                 chosen: Object.fromEntries(Object.entries(chosen)
                     .filter(([k]) => !k.startsWith(`${id}:`))
                     .map(([k, v]) => [k, v.filter(t => t !== id)])),
-                picker: picker?.sourceId === id ? null : picker,
             });
         },
 
-        clear: () => set({ nodes: [], edges: [], chosen: {}, picker: null }),
+        clear: () => set({ nodes: [], edges: [], chosen: {} }),
 
-        loadBoard: ({ nodes, edges, chosen }) => set({ nodes, edges, chosen, picker: null, focus: null }),
+        loadBoard: ({ nodes, edges, chosen }) => set({ nodes, edges, chosen, focus: null }),
     };
+});
+
+// A results node lives only while it's selected: clicking the canvas or another node, or any action that
+// selects something else, dismisses it, like leaving an empty question box. Choosing a result removes it too.
+useGraph.subscribe((s, prev) => {
+    if (s.nodes === prev.nodes) return;
+    const dismissed = s.nodes.find(n => isResults(n) && !n.selected);
+    if (dismissed) s.removeNode(dismissed.id);
 });

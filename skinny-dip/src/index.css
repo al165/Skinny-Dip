@@ -240,17 +240,22 @@ a:visited {
     opacity: 0.75;
 }
 
-/* ── Results panel ──────────────────────────────────────── */
+/* ── Results node (nodes/ResultsNode.tsx): a move's results, listed where the chosen one will go ── */
 
-#results-panel {
-    width: 340px;
-    max-height: 70vh;
+.passage-node.results-node {
     display: flex;
     flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
-    overflow: hidden;
+    gap: 2px;
+    border-color: var(--c);
+    border-width: 2px;
+    border-radius: 12px;
+}
+
+/* scrolls inside the node (nowheel), so a long list doesn't make a huge node */
+.results-node .result-list {
+    max-height: 420px;
+    margin: 6px -6px -4px;
+    padding: 2px 6px 4px;
 }
 
 .results-title {
@@ -935,7 +940,7 @@ a.board {
 /*     color: inherit; */
 /* } */
 
-/* Images move: thumbnails and credit in the results panel (always show the credit). */
+/* Images move: thumbnails and credit in a results node (always show the credit). */
 .result .result-thumb {
     display: block;
     width: 100%;

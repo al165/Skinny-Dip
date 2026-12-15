@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { ActionResult } from "../api";
 
-/** One result in the results or Ask panel: a meta line ("label · kind · role · holder" on the left, `state` on
+/** One result in a results node (ResultsNode.tsx): a meta line ("label · kind · role · holder" on the left, `state` on
  *  the right), title, text, why and document. Images add a `thumb` above the title and a `credit` below it. */
 export function ResultCard({ result: r, className = "", label, state, disabled, onClick, thumb, credit }: {
     result: ActionResult, className?: string, label?: string, state: ReactNode,

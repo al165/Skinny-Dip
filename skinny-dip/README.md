@@ -20,12 +20,12 @@ src/
   api.ts               HTTP client and the API's shapes; MOVES per kind
   types.ts             canvas node/edge types (PassageData, AnswerNode, Relation…) and type guards
   relations.ts         per-relation style: colour, label, handles, line/arrow style, placement
-  store/graphs.ts      the zustand store: nodes, edges, seeds, move results, results/Ask panels
+  store/graphs.ts      the zustand store: nodes, edges, seeds, move results and the results nodes
   store/build.ts       node and edge constructors, and the call behind each move
-  nodes/               PassageNode, QuestionNode, AskNode, AnswerNode, ImageNode, NoteNode; parts.tsx is
-                       shared pieces (handles, tilt, remove button, moves toolbar)
+  nodes/               PassageNode, QuestionNode, AskNode, AnswerNode, ImageNode, NoteNode, ResultsNode
+                       (+ ResultCard); parts.tsx is shared pieces (handles, tilt, remove button, moves toolbar)
   edges/               RelationEdge, FloatingConnectionLine; floating.ts places edge ends on tilted cards
-  panels/              SeedsPanel (seeds + corpus question), ResultsPanel, AskPanel, ResultCard
+  panels/              SeedsPanel (seeds + corpus question), BoardButtons
   lib/                 canvas ids (canvas.ts), text rendering (text.tsx), small UI hooks (hooks.ts)
 ```
 
@@ -51,8 +51,11 @@ src/
   - the quotes, in a collapsible block when selected; an unverified quote is marked ⚠
   - passages in a serif face with a dashed border, the quote that led to them highlighted
   - a small random tilt; edges meet the tilted outline (`edges/floating.ts`)
-- **Results panel:** shows the holder, a verbatim style for passages, and image thumbnails with
-  their credit. Choosing an image result adds an image node.
+- **Results node** (`nodes/ResultsNode.tsx`): a move places it where the result will go, linked by
+  the move's edge, loading, then listing the results with the holder, a verbatim style for passages,
+  and image thumbnails with their credit. Picking one turns the node into it, in place (an image
+  result becomes an image node); clicking away, × or Esc dismisses it. A move with exactly one
+  result adds it straight away. Results nodes are never saved with the board.
 - Credits on images are always shown (tooltip on the node, line in the results).
 
 ## Ask (questions to the LLM)

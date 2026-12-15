@@ -5,7 +5,7 @@
 import type { Viewport } from "@xyflow/react";
 
 import { imageFileUrl } from "../api";
-import type { NodeType, RelationEdge } from "../types";
+import { isResults, type NodeType, type RelationEdge } from "../types";
 
 export const BOARD_FORMAT = "skinny-dip-board";
 /** Bump this when the saved shape changes, and add a step to MIGRATIONS that brings the previous version up. */
@@ -18,7 +18,7 @@ export type Board = {
     viewport: Viewport,
     nodes: NodeType[],
     edges: RelationEdge[],
-    /** The store's `chosen`: which results each move added (what the results panel marks as added). */
+    /** The store's `chosen`: which results each move added (what a results node marks as added). */
     chosen: Record<string, string[]>,
 };
 
@@ -35,14 +35,17 @@ const NODE_TYPES = new Set(["theme", "question", "argument", "description", "pas
 // --- save ----------------------------------------------------------------------------------
 
 /** The board as saved: what the user made, without what was happening when they saved it
- *  (selection, drags, measured sizes, moves still being fetched, answers still being asked). */
+ *  (selection, drags, measured sizes, moves still being fetched or listed, answers still being asked). */
 export function serialiseBoard(content: Omit<BoardContent, "viewport">, viewport: Viewport): Board {
-    const nodes = content.nodes.map((n): NodeType => {
+    // Results nodes are a move in progress, not part of the board.
+    const transient = new Set(content.nodes.filter(isResults).map(n => n.id));
+    const nodes = content.nodes.filter(n => !transient.has(n.id)).map((n): NodeType => {
         const { selected: _s, dragging: _d, measured: _m, resizing: _r, ...rest } = n;
         const node = rest as NodeType;
         switch (node.type) {
             case "note":
             case "ask":
+            case "results":   // filtered out above; here for the types
                 return node;
             case "image":
                 return { ...node, data: { ...node.data, pending: null } };
@@ -54,7 +57,7 @@ export function serialiseBoard(content: Omit<BoardContent, "viewport">, viewport
                 return { ...node, data: { ...node.data, pending: null, notice: null } };
         }
     });
-    const edges = content.edges.map(({ selected: _s, ...e }) => e);
+    const edges = content.edges.filter(e => !transient.has(e.target)).map(({ selected: _s, ...e }) => e);
     return {
         format: BOARD_FORMAT, version: BOARD_VERSION, savedAt: new Date().toISOString(),
         viewport, nodes, edges, chosen: content.chosen,

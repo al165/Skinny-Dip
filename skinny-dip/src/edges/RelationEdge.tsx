@@ -6,8 +6,8 @@ import { customBezierEdge, getEdgeParams } from "./floating";
 
 /** Relation icons: src/assets/relations/<relation>.png. A relation without a file gets no icon. */
 const ICONS: Partial<Record<Relation, string>> = Object.fromEntries(
-    Object.entries(import.meta.glob<string>("../assets/relations/*.png", { eager: true, query: "?url", import: "default" }))
-        .map(([path, url]) => [path.split("/").pop()!.replace(/\.png$/, ""), url]),
+    Object.entries(import.meta.glob<string>("../assets/relations/*_mono.png", { eager: true, query: "?url", import: "default" }))
+        .map(([path, url]) => [path.split("/").pop()!.replace(/\_mono.png$/, ""), url]),
 );
 
 /** The box an icon is fitted into (keeping its shape), in canvas px; how far its centre sits out from

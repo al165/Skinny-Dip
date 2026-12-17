@@ -2,7 +2,7 @@
 import { Handle, NodeToolbar, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
 
-import { accent, RELATION_STYLE } from "../relations";
+import { RELATION_STYLE } from "../relations";
 import { useGraph } from "../store/graphs";
 import type { Relation } from "../types";
 
@@ -43,7 +43,7 @@ export function MovesToolbar({ id, moves, pending, children }:
                     const style = RELATION_STYLE[r];
                     return (
                         <button key={r} data-tip={style.hint} disabled={!!pending} className={pending === r ? "pending" : ""}
-                            style={accent(style.colour)} onClick={() => expand(id, r)}>
+                            onClick={() => expand(id, r)}>
                             {style.label}
                         </button>
                     );

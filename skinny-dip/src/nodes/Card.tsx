@@ -1,8 +1,9 @@
 import { NodeToolbar, Position, type NodeProps } from "@xyflow/react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { MOVES } from "../api";
 import { descriptionId } from "../lib/canvas";
+import { fallbackHue } from "../lib/themeColours";
 import { useShallow } from "zustand/react/shallow";
 
 import { findMark, highlightMark, VOICE_LABEL, withMarks } from "../lib/text";
@@ -30,10 +31,14 @@ export function Card({ id, data, selected, className, titleTag, layout }:
     const selection = useTextSelection(textRef, selected);
     const verbatim = data.provenance === "verbatim";
     const Title = titleTag;
+    const hue = useGraph(s => s.themeHues[data.dipId]);
+    // a theme's description card and +/− take its colour (.kind-theme in index.css)
+    const themeStyle = data.kind === "theme" ? { "--theme-hue": hue ?? fallbackHue(data.dipId) } as CSSProperties : undefined;
 
     return (
         <Rotated deg={data.rotation}>
-            <div className={`passage-node ${className} kind-${data.kind}${verbatim ? " verbatim" : ""}${selected ? " selected" : ""}`}>
+            <div className={`passage-node ${className} kind-${data.kind}${verbatim ? " verbatim" : ""}${selected ? " selected" : ""}`}
+                style={layout === "description" ? themeStyle : undefined}>
                 <Handles />
                 {selected && <RemoveButton id={id} />}
                 {layout === "title"
@@ -41,7 +46,7 @@ export function Card({ id, data, selected, className, titleTag, layout }:
                     : <CardBody data={data} selected={selected} textRef={textRef} TitleTag={layout === "full" ? titleTag : null} />}
             </div>
 
-            {layout === "title" && <DescriptionToggle id={id} dipId={data.dipId} />}
+            {layout === "title" && <DescriptionToggle id={id} dipId={data.dipId} kind={data.kind} style={themeStyle} />}
 
             {selection.length > 2 &&
                 <NodeToolbar position={Position.Top} align="center">
@@ -54,7 +59,7 @@ export function Card({ id, data, selected, className, titleTag, layout }:
                 </NodeToolbar>}
 
             <MovesToolbar id={id} moves={MOVES[data.kind] ?? []} pending={data.pending}>
-                <button data-tip={RELATION_STYLE.answer.hint} style={accent(RELATION_STYLE.answer.colour)} onClick={() => openAsk(id, null)}>
+                <button data-tip={RELATION_STYLE.answer.hint} onClick={() => openAsk(id, null)}>
                     Ask
                 </button>
             </MovesToolbar>
@@ -93,12 +98,12 @@ function useAskedMarks(dipId: string, text: string) {
 }
 
 /** The +/− button beside a title card that shows or hides its description card. */
-function DescriptionToggle({ id, dipId }: { id: string, dipId: string }) {
+function DescriptionToggle({ id, dipId, kind, style }: { id: string, dipId: string, kind: string, style?: CSSProperties }) {
     const toggleDescription = useGraph(s => s.toggleDescription);
     const shown = useGraph(s => s.nodes.some(n => n.id === descriptionId(dipId)));
     return (
         <NodeToolbar position={Position.Right} align="center">
-            <button className="nodrag toggle-description" data-tip={shown ? "Hide the description" : "Show the description"}
+            <button className={`nodrag toggle-description kind-${kind}`} style={style} data-tip={shown ? "Hide the description" : "Show the description"}
                 onClick={() => toggleDescription(id)}>
                 {shown ? "−" : "+"}
             </button>

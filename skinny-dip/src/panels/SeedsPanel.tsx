@@ -1,8 +1,9 @@
 import { Panel } from "@xyflow/react";
-import { useMemo, useState, type CSSProperties, type DragEvent } from "react";
+import { useCallback, useMemo, useState, type CSSProperties, type DragEvent } from "react";
 
 import type { Item, SeedKind } from "../api";
 import { sendOnEnter, useCanvasCentre, useAskSpot } from "../lib/hooks";
+import { AboutModal } from "./AboutModal";
 import { fallbackHue } from "../lib/themeColours";
 import { useGraph } from "../store/graphs";
 
@@ -17,16 +18,27 @@ const KINDS: [SeedKind, string][] = [
     ["image", "Images"],
 ];
 
-/** The collapsible left panel: a box to ask about the whole corpus, and the seeds to drag onto the canvas. */
+/** The collapsible left panel: a box to ask about the whole corpus, and the seeds to drag onto the canvas.
+ *  While it is open, an About button beside the title opens the About box. */
 export function SeedsPanel() {
     const open = useGraph(s => s.sideOpen);
     const setOpen = useGraph(s => s.setSideOpen);
+    const [about, setAbout] = useState(false);
+    const closeAbout = useCallback(() => setAbout(false), []);
 
     return (
         <Panel position="top-left" className="nowheel">
-            <div className="main-title" onClick={() => setOpen(!open)} data-tip={open ? "Collapse the panel" : "Expand the panel"}>
-                Skinny Dip
+            <div className="title-row">
+                <div className="main-title" onClick={() => setOpen(!open)} data-tip={open ? "Collapse the panel" : "Expand the panel"}>
+                    Skinny Dip
+                </div>
+                {open &&
+                    <button className={`main-title${about ? " active" : ""}`} onClick={() => setAbout(!about)}
+                        aria-expanded={about} data-tip="About the project">
+                        About
+                    </button>}
             </div>
+            {about && <AboutModal onClose={closeAbout} />}
             {open &&
                 <div id="side-panel">
                     <CorpusAsk />

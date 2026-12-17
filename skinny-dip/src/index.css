@@ -39,6 +39,10 @@
     --surface-2: #f6f5f2;
     --border: #4d4034;
     --arrow: #444444;
+    /* The move and Ask buttons under a card: one colour for all, the warm grey of the monochrome edge
+       icons (assets/relations/*_mono.png), so a button doesn't suggest a colour code the edges dropped. */
+    --action: #4d4034;
+    --action-text: #FFF9D9;
     --seed: #3A5E48;
     --seed-text: #fff;
     /* Theme colours: one hue per theme (--theme-hue, lib/themeColours.ts) at a shared lightness and
@@ -122,11 +126,89 @@ a:visited {
     transition-duration: 100ms;
 }
 
-.main-title:hover {
+.main-title:hover,
+.main-title.active {
     cursor: pointer;
     background: var(--text);
     color: var(--bg);
     border-radius: 100px;
+}
+
+/* The title and, while the side panel is open, the About button beside it (a .main-title too). */
+.title-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+button.main-title {
+    color: inherit;
+    font-family: var(--mono);
+}
+
+/* ── About box (panels/AboutModal.tsx) ───────────────────── */
+
+.about-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5vh 5vw;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.about-box {
+    position: relative;
+    width: min(760px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 56px 48px 40px;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: var(--text);
+    color: var(--bg);
+    box-shadow: var(--shadow);
+}
+
+.about-box h2 {
+    margin: 0 0 16px;
+    font-size: 32px;
+    line-height: 1.2;
+    font-weight: normal;
+}
+
+.about-box h3 {
+    margin: 28px 0 8px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: normal;
+    text-transform: uppercase;
+}
+
+.about-box p {
+    margin: 0 0 12px;
+    font-size: 17px;
+    line-height: 1.55;
+}
+
+.about-placeholder {
+    font-style: italic;
+}
+
+.about-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 2.4em;
+    height: 2.4em;
+    border: none;
+    border-radius: 1000px;
+    background: inherit;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
 }
 
 .panel-head {
@@ -500,6 +582,14 @@ a:visited {
     box-shadow: var(--shadow-light);
 }
 
+/* A theme's description card and its +/− in the theme's own colour (--theme-hue set by Card from
+   lib/themeColours.ts), the same hue as its glow and its seed in the panel. */
+.description-node.kind-theme,
+.toggle-description.kind-theme {
+    background: oklch(var(--theme-l) var(--theme-c) var(--theme-hue));
+    color: var(--theme-text);
+}
+
 .theme-node .title {
     font-size: 36px;
     line-height: 1.2;
@@ -562,15 +652,15 @@ a:visited {
     padding: 8px 16px;
     font-size: 18px;
     border-radius: 10px;
-    border: 1px solid var(--c);
-    color: #fff;
-    background: var(--c);
+    border: 1px solid var(--action);
+    color: var(--action-text);
+    background: var(--action);
     box-shadow: var(--shadow-light);
 }
 
 .actions button:hover:not(:disabled) {
-    background: var(--c);
-    color: #fff;
+    background: var(--action);
+    color: var(--action-text);
 }
 
 .actions button:disabled {
@@ -580,8 +670,8 @@ a:visited {
 
 .actions button.pending {
     opacity: 1;
-    background: var(--c);
-    color: #fff;
+    background: var(--action);
+    color: var(--action-text);
     animation: pulse 1s ease-in-out infinite;
 }
 

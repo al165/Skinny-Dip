@@ -104,6 +104,7 @@ def node_out(conn, row, score: float | None = None, why: str | None = None) -> d
     """Any node (argument, question, theme) as a result dict."""
     out = {"type": "node", "id": row["id"], "kind": row["kind"], "level": row["level"], "title": row["title"],
            "text": row["summary"], "abstraction": row["abstraction"], "parent_id": row["parent_id"],
+           "also_parent_ids": db.also_parents(conn, row["id"]) if row["kind"] in ("argument", "question") else [],
            "provenance": "manual" if row["origin"] == "manual" else "llm", "model": row["model"],
            "score": score or 0.0, "why": why or ""}
     if row["kind"] == "argument":
@@ -117,7 +118,8 @@ def node_out(conn, row, score: float | None = None, why: str | None = None) -> d
                 "source_url": srcs[0]["url"] if srcs else None}
     else:
         out |= {"document": None, "source_url": None,
-                "children": conn.execute("SELECT count(*) FROM nodes WHERE parent_id=?", (row["id"],)).fetchone()[0]}
+                "children": conn.execute("SELECT count(*) FROM nodes WHERE parent_id=?", (row["id"],)).fetchone()[0]
+                + len(db.also_children(conn, row["id"]))}
     return out
 
 
@@ -326,7 +328,13 @@ def move_zoom_in(conn, kind, row, k):
                 (rest if r["holder_id"] in seen else first).append(r)
                 seen.add(r["holder_id"])
             kids = first + rest
-        return [node_out(conn, r, None, f"part of this {kind}") for r in kids[:k]]
+        out = [node_out(conn, r, None, f"part of this {kind}") for r in kids[:k]]
+        also = db.also_children(conn, row["id"])
+        if len(out) < k and also:
+            rows = conn.execute("SELECT * FROM nodes WHERE id IN (%s) ORDER BY abstraction DESC, id"
+                                % ",".join("?" * len(also)), also).fetchall()
+            out += [node_out(conn, r, None, f"filed elsewhere, also bears on this {kind}") for r in rows[:k - len(out)]]
+        return out
     if kind == "holder":
         return move_holder(conn, kind, row, k)
     raise ValueError("zoom-in works on arguments, questions, themes and holders")
@@ -344,8 +352,14 @@ def move_zoom_out(conn, kind, row, k):
                               "ORDER BY e.weight DESC", (row["id"],)).fetchall():
             out.append(node_out(conn, r, round(r["w"], 3), _judge_why(r["t"], r["ev"])))
     parent = conn.execute("SELECT * FROM nodes WHERE id=?", (row["parent_id"],)).fetchone() if row["parent_id"] else None
+    child = row
     while parent is not None:
         out.append(node_out(conn, parent, None, f"the {parent['kind']} this belongs to"))
+        for pid in db.also_parents(conn, child["id"]):
+            other = conn.execute("SELECT * FROM nodes WHERE id=?", (pid,)).fetchone()
+            if other is not None:
+                out.append(node_out(conn, other, None, f"another {other['kind']} this also belongs to"))
+        child = parent
         parent = conn.execute("SELECT * FROM nodes WHERE id=?", (parent["parent_id"],)).fetchone() if parent["parent_id"] else None
     return out[:k]
 

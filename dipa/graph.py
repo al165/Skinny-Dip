@@ -78,6 +78,11 @@ def export(db_path: Path) -> dict:
         nodes.append({"id": f"d:{iid}", "k": "d", "t": it["title"] or f"Document {iid}", "s": it["summary"] or "",
                       "au": it["author"] or "", "url": it["url"] or ""})
 
+    parent_of = {r["id"]: r["parent_id"] for r in rows}
+    for r in conn.execute("SELECT child_id, parent_id FROM also_in WHERE method!='rejected' ORDER BY child_id, parent_id"):
+        if r["child_id"] in ids and r["parent_id"] in ids and parent_of[r["child_id"]] != r["parent_id"]:
+            links.append([r["child_id"], r["parent_id"], "ALSO", 1])  # also bears on / also belongs to
+
     seen = set()
     for r in conn.execute("SELECT src, dst, type, weight FROM edges ORDER BY type, src, dst"):
         if r["src"] not in ids or r["dst"] not in ids:

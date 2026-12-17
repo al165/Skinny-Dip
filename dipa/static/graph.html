@@ -88,6 +88,7 @@ aside a{color:var(--ink-h)}
       <div class="in">
         <h3>Nodes</h3>
         <label><input type="checkbox" checked disabled><span class="dot" style="background:oklch(68% .15 330)"></span>Themes, questions, arguments<span id="c-tree"></span></label>
+        <label><input type="checkbox" id="L-also" checked><span class="sw dash" style="color:var(--muted)"></span>Also in another question or theme<span id="c-also"></span></label>
         <label><input type="checkbox" id="L-h"><span class="dot" style="border-radius:2px;background:var(--muted)"></span>Holders<span id="c-h"></span></label>
         <label><input type="checkbox" id="L-d"><span class="dot" style="transform:rotate(45deg) scale(.85);border-radius:1px;background:var(--ink-h)"></span>Documents<span id="c-d"></span></label>
         <h3>Relations between arguments</h3>
@@ -117,7 +118,7 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d"), stage = $("stage"), tip = $("tip"), panel = $("panel");
 
 let G, byId, sim, nodesOn = [], linksOn = [], T = d3.zoomIdentity, sel = null, hover = null, hi = null, col = {};
-const show = {h: false, d: false, rel: Object.fromEntries(REL.map(r => [r[0], r[0] !== "SHARED_WITH"])), minw: 0.7};
+const show = {h: false, d: false, also: true, rel: Object.fromEntries(REL.map(r => [r[0], r[0] !== "SHARED_WITH"])), minw: 0.7};
 
 async function load() {
   const inline = document.getElementById("graph-data");  // set by `python -m dipa.graph --single`
@@ -134,11 +135,12 @@ async function load() {
 
 function prepare(g) {
   byId = new Map(g.nodes.map(n => [n.id, n]));
-  for (const n of g.nodes) { n.out = []; n.inn = []; n.kids = []; n.deg = 0; }
+  for (const n of g.nodes) { n.out = []; n.inn = []; n.kids = []; n.also = []; n.alsoIn = []; n.deg = 0; }
   g.links = g.links.map(([s, d, type, w]) => ({source: byId.get(s), target: byId.get(d), type, w})).filter(l => l.source && l.target);
   for (const l of g.links) {
     l.source.out.push(l); l.target.inn.push(l);
     if (l.type === "IN") l.target.kids.push(l.source);
+    if (l.type === "ALSO") { l.target.also.push(l.source); l.source.alsoIn.push(l.target); }
     if (RELS[l.type]) { l.source.deg++; l.target.deg++; }
   }
   const themes = g.nodes.filter(n => n.k === "t").map(n => n.id).sort();
@@ -186,8 +188,8 @@ function layers() {
 function setupSim() {
   sim = d3.forceSimulation()
     .force("link", d3.forceLink().id(d => d.id)
-      .distance(l => l.type === "IN" ? (l.source.k === "q" ? 170 : 26 + l.target.r) : l.type === "HELD_BY" ? 30 : l.type === "FROM" ? 90 : 60)
-      .strength(l => l.type === "IN" ? (l.source.k === "q" ? .25 : .6) : l.type === "HELD_BY" ? .2 : l.type === "FROM" ? .006 : .012 * l.w))
+      .distance(l => l.type === "IN" ? (l.source.k === "q" ? 170 : 26 + l.target.r) : l.type === "HELD_BY" ? 30 : l.type === "FROM" || l.type === "ALSO" ? 90 : 60)
+      .strength(l => l.type === "IN" ? (l.source.k === "q" ? .25 : .6) : l.type === "HELD_BY" ? .2 : l.type === "FROM" ? .006 : l.type === "ALSO" ? .004 : .012 * l.w))
     .force("charge", d3.forceManyBody().strength(n => n.k === "t" ? -900 : n.k === "q" ? -160 : n.k === "d" ? -120 : -10).distanceMax(700).theta(.9))
     .force("collide", d3.forceCollide(n => n.k === "t" ? 90 : n.r + 1.5).iterations(1))
     .force("x", d3.forceX(0).strength(.02)).force("y", d3.forceY(0).strength(.02))
@@ -196,7 +198,7 @@ function setupSim() {
 }
 
 function relOn(l) { return RELS[l.type] && show.rel[l.type] && l.w >= show.minw; }
-function linkDrawn(l) { return l.type === "IN" || l.type === "HELD_BY" || l.type === "FROM" || relOn(l); }
+function linkDrawn(l) { return l.type === "IN" || l.type === "HELD_BY" || l.type === "FROM" || (l.type === "ALSO" && show.also) || relOn(l); }
 
 function neighbourhood(n) {
   const s = new Set([n]);
@@ -233,7 +235,7 @@ function draw() {
       ctx.globalAlpha = lit ? (isRel ? .95 : .6) : isRel ? .32 * dim : .22 * dim;
       ctx.strokeStyle = isRel ? col[l.type] : l.type === "IN" && s.theme ? fill(s) : col.muted;
       ctx.lineWidth = (isRel ? (lit ? 2.2 : 1.1) : l.type === "IN" && s.k === "q" ? 1.6 : .7) / Math.sqrt(k);
-      ctx.setLineDash(RELS[l.type]?.[3] ? [6 / k, 4 / k] : l.type === "FROM" ? [1 / k, 3 / k] : []);
+      ctx.setLineDash(RELS[l.type]?.[3] ? [6 / k, 4 / k] : l.type === "FROM" ? [1 / k, 3 / k] : l.type === "ALSO" ? [3 / k, 5 / k] : []);
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(t.x, t.y); ctx.stroke();
       if (lit && isRel && l.type !== "SHARED_WITH" && l.type !== "CONTRADICTS") {
         const a = Math.atan2(t.y - s.y, t.x - s.x), ex = t.x - Math.cos(a) * (t.r + 2), ey = t.y - Math.sin(a) * (t.r + 2), h = 7 / Math.sqrt(k);
@@ -346,6 +348,7 @@ function renderPanel() {
   if (n.theme && n.theme !== n) crumbs.push(n.theme);
   if (n.k === "a" && n.p) crumbs.push(byId.get(n.p));
   h += `<p class="crumb" style="margin-top:14px">${esc(KIND[n.k])}${crumbs.map(c => ` › <button data-id="${esc(c.id)}">${esc(c.t)}</button>`).join("")}</p>`;
+  if (n.alsoIn.length) h += `<p class="crumb">also in ${n.alsoIn.map(c => `<button data-id="${esc(c.id)}">${esc(c.t)}</button>`).join(" · ")}</p>`;
   h += `<h2>${esc(n.t)}</h2><div class="meta">`;
   if (n.k === "a") {
     if (n.h) h += `<button class="chip" data-id="${esc(n.h)}">${esc(holderName(n))}</button>`;
@@ -368,6 +371,7 @@ function renderPanel() {
     if (show.minw > .5) h += `<p class="note">Relations below ${show.minw.toFixed(2)} confidence are hidden; lower the slider to see them.</p>`;
   }
   if (n.k === "t") h += list("Questions", n.kids.slice().sort((a, b) => b.kids.length - a.kids.length), q => `${q.kids.length} arguments`);
+  if (n.k === "t") h += list("Also touches", n.also.slice().sort((a, b) => b.kids.length - a.kids.length), q => `${q.theme?.t || ""}`);
   if (n.k === "q") {
     const args = n.kids.slice().sort((a, b) => b.deg - a.deg);
     const inside = new Set(args); let con = 0;
@@ -375,6 +379,7 @@ function renderPanel() {
     const holders = new Set(args.map(a => a.h));
     h += `<p class="note">${args.length} arguments from ${holders.size} holders; ${con} contradictions between them.</p>`;
     h += list("Arguments", args, holderName);
+    h += list("Also relevant", n.also.slice().sort((a, b) => b.deg - a.deg), a => `${holderName(a)} · ${byId.get(a.p)?.t || ""}`);
   }
   if (n.k === "h" || n.k === "d") {
     const args = n.inn.filter(l => l.type === (n.k === "h" ? "HELD_BY" : "FROM")).map(l => l.source).sort((a, b) => (a.theme?.t || "").localeCompare(b.theme?.t || ""));
@@ -440,7 +445,9 @@ function controls() {
   $("rels").innerHTML = REL.map(r => `<label><input type="checkbox" data-rel="${r[0]}" ${show.rel[r[0]] ? "checked" : ""}>${sw(r[0])}${esc(r[1])}<span>${cnt(r[0])}</span></label>`).join("");
   $("c-tree").textContent = (G.meta.counts.t || 0) + (G.meta.counts.q || 0) + (G.meta.counts.a || 0);
   $("c-h").textContent = G.meta.counts.h || 0; $("c-d").textContent = G.meta.counts.d || 0;
+  $("c-also").textContent = G.links.filter(l => l.type === "ALSO").length;
 }
+$("L-also").addEventListener("change", e => { show.also = e.target.checked; if (sel) hi = neighbourhood(sel); draw(); });
 $("rels").addEventListener("change", e => { const r = e.target.dataset.rel; if (!r) return; show.rel[r] = e.target.checked; if (sel) hi = neighbourhood(sel); renderPanel(); draw(); });
 $("minw").addEventListener("input", e => { show.minw = +e.target.value; $("minw-v").textContent = show.minw.toFixed(2); controls(); if (sel) hi = neighbourhood(sel); renderPanel(); draw(); });
 for (const k of ["h", "d"]) $("L-" + k).addEventListener("change", e => { show[k] = e.target.checked; if (sel && sel.k === k && !show[k]) sel = null; layers(); if (sel) hi = neighbourhood(sel); renderPanel(); });

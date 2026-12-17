@@ -149,9 +149,11 @@ DIP_DATA_DIR=data-full python -m dipa.ingest.run path/to/new.pdf https://example
   - Stage 5 rebuilds holders and arguments; only the new mentions cost LLM calls.
   - Stage 6 summarises only arguments without a summary.
   - Stage 7 keeps the question/theme tree. A new argument joins the nearest question if it fits about as
-    well as that question's members, otherwise it goes to `wiki/unsorted.md`: check it when a
-    document brings a new topic. `--recluster` rebuilds the tree, but drops manual placements and
-    edited question texts.
+    well as that question's members, otherwise it goes to unsorted. Unsorted arguments that
+    cluster tightly become new questions (and a new theme, if none fits); the rest stay in
+    `wiki/unsorted.md`. Cross-links (also in another question/theme) are re-judged each run,
+    from the cache except where something changed. `--recluster` rebuilds the tree, but drops
+    manual placements, cross-links and edited question texts.
   - Stage 8 judges only pairs with a new or changed argument.
 - An argument's id is a hash of its mentions. When a new document makes the same point as an
   existing argument from the same holder, the merged argument gets a new id and is summarised and
@@ -222,7 +224,25 @@ Stages 1–4 run per document; 5–10 over the whole corpus.
    ~√questions themes.
    - After that it is append-only: new arguments join the question whose centroid is nearest if
      they are as close as its members usually are (5th percentile), else they go to unsorted.
-     No LLM calls.
+   - **Grow**: unsorted arguments are clustered at the existing questions' median size. A cluster
+     with at least 4 members within that floor of its centroid becomes a new question (same
+     prompt as the first build). Before this, every document added after the first build left its
+     new topics unsorted (188 arguments in data-full, all from Ancestral AI and Esoteric AI).
+   - **Home**: a question without a theme gets the LLM's first pick, unless it picks none or the
+     question is further from that theme than its own questions (5th percentile). Those left over
+     become new themes.
+   - **Cross-links** (`also_in`; the primary stays in `parent_id`/`placements`). Questions → themes:
+     one LLM call per question with all themes listed ("every theme it substantially belongs to",
+     at most 3). Arguments → questions: candidates are the arguments whose 2nd–4th nearest
+     question is within 0.04 of their nearest. Each pair is judged on its own, like stage 8: the
+     view (with the question it is filed under) against the other question, 1 no / 2 partly / 3 yes,
+     scored P(3) + ½P(2) from the logprobs (cache task `also_pair`). A link counts at ≥ 0.6, and a
+     question takes at most as many cross-links as it has arguments of its own (most confident first).
+     On data-also: 582 of 1,793 candidates, 420 arguments in 2+ questions. Tried first and dropped:
+     a batched yes/no (62% accepted, piled onto vague questions) and a batched 1-3 rating (too noisy
+     per view: good links rated 1, loose ones 3). "What are the ethical and practical challenges…" still
+     attracts links (it hits the cap): a question that vague is worth renaming or splitting. Auto links are recomputed each run; manual and rejected
+     ones (from the wiki) are kept. Stage 8 still pairs arguments by primary question only.
    - Placements are kept in `placements`, keyed by argument id. `--recluster` rebuilds.
 8. **Relations** (`s8_relations.py`). Candidates: each argument's 6 nearest neighbours, plus
    cross-holder pairs in the same question (counters worded differently are rarely neighbours).
@@ -384,6 +404,9 @@ placements, the pages), and rewrite the pages.
 | delete a tension line                                  | the edge is rejected; stage 8 never re-adds it                                                    |
 | add `- [[arg:A]] CONTRADICTS [[arg:B]]` under Tensions | a manual counter                                                                                  |
 | add a `[[question:…]]` line to a theme page              | the question moves to that theme                                                                     |
+| add/delete a line under a question's `## Also relevant` | the argument is cross-linked to / unlinked from the question (deleted auto links are rejected, never re-added) |
+| add/delete a line under a theme's `## Also touches`     | the question is cross-linked to / unlinked from the theme                                        |
+| a question's `also_themes:` front matter               | same, from the question's side                                                                    |
 | holder page: name, type, description                   | renamed/retyped everywhere (summaries re-render, no LLM)                                          |
 | holder page: add another page's `keys:`                | that holder merges into this one; the other page goes                                             |
 | source page: title, url, author                        | how the document is named and linked everywhere (extraction keeps the parsed title, so no re-run) |

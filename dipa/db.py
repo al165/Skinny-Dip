@@ -137,6 +137,17 @@ CREATE TABLE IF NOT EXISTS placements (
     question_id TEXT,
     method      TEXT NOT NULL             -- auto | manual
 );
+-- Secondary memberships: an argument that also bears on another question, a question that also
+-- belongs to another theme. The primary stays in nodes.parent_id (and placements). auto = stage 7
+-- (LLM-judged); manual = added in the wiki; rejected = removed in the wiki (stage 7 won't re-add it).
+CREATE TABLE IF NOT EXISTS also_in (
+    child_id    TEXT NOT NULL,
+    parent_id   TEXT NOT NULL,
+    method      TEXT NOT NULL,            -- auto | manual | rejected
+    weight      REAL,                     -- auto argument links: the judge's score (see s7_tree.also_score)
+    PRIMARY KEY (child_id, parent_id)
+);
+CREATE INDEX IF NOT EXISTS also_in_parent ON also_in(parent_id);
 -- Holder pages: each page claims holder keys ("name:emily m bender", "author-of:<file>",
 -- "unspecified-in:<file>") and sets their display name, type and description.
 CREATE TABLE IF NOT EXISTS holder_rules (
@@ -230,7 +241,8 @@ def _rename_issues(conn):
 
 # Columns added after the first test databases were made: added in place, so old databases still open.
 ADDED_COLUMNS = {"items": ["edited TEXT", "display_title TEXT", "display_source TEXT", "display_author TEXT"], "cast": ["edited TEXT"], "holders": ["keys_json TEXT", "page TEXT"],
-                 "mentions": ["edited TEXT", "holder_orig TEXT", "holder_id INTEGER"]}
+                 "mentions": ["edited TEXT", "holder_orig TEXT", "holder_id INTEGER"],
+                 "also_in": ["weight REAL"]}
 
 
 def _add_columns(conn):
@@ -300,3 +312,19 @@ def cached_vectors(conn, texts: list[str], query: bool = False) -> list:
         out.append(np.frombuffer(r[0], dtype=np.float32) if r else None)
     return out
 
+
+
+def also_parents(conn, child_id: str) -> list[str]:
+    """The other questions an argument bears on, or the other themes a question belongs to."""
+    return [r[0] for r in conn.execute(
+        "SELECT a.parent_id FROM also_in a JOIN nodes c ON c.id=a.child_id JOIN nodes p ON p.id=a.parent_id "
+        "WHERE a.child_id=? AND a.method!='rejected' AND a.parent_id IS NOT c.parent_id ORDER BY a.parent_id",
+        (child_id,))]
+
+
+def also_children(conn, parent_id: str) -> list[str]:
+    """Arguments or questions filed elsewhere that also belong under this question or theme."""
+    return [r[0] for r in conn.execute(
+        "SELECT a.child_id FROM also_in a JOIN nodes c ON c.id=a.child_id "
+        "WHERE a.parent_id=? AND a.method!='rejected' AND c.parent_id IS NOT a.parent_id ORDER BY a.child_id",
+        (parent_id,))]

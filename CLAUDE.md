@@ -66,3 +66,6 @@ Builds: `data-full/` is current (14 SD documents, list in `data-full/sources.txt
 - Passages may appear in the UI but are always marked verbatim; junk (contents, credits,
   references) is hidden.
 - Diversity over tidiness: one-clause minority views must survive.
+- A question can sit under several themes, and an argument under several questions (Dec 2026).
+  The primary stays in `parent_id`/`placements`, the rest in `also_in` (auto | manual | rejected).
+  Code that walks the tree by `parent_id` alone misses them: use `db.also_parents`/`also_children`.

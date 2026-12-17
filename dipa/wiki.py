@@ -213,6 +213,11 @@ def sync(conn) -> dict:
                 if conn.execute("SELECT parent_id FROM nodes WHERE id=?", (iid,)).fetchone()[0] != theme:
                     _set_override(conn, iid, "theme", theme)
                     changed["theme"] += 1
+            changed["also"] += _sync_also(conn, key, iid, "also_theme",
+                                          {t for t in (pg["front"].get("also_themes") or []) if t in node})
+            changed["also"] += _sync_also(conn, key, iid, "also_arg",
+                                          {a for line in _section(pg, "also relevant") for a in ARG.findall(line) if a in node},
+                                          as_parent=True)
             now = {a for line in _section(pg, "arguments") for a in ARG.findall(line) if a in node}
             before = _written(conn, key, "arg")
             for a in now - before:                       # added here: moved by hand
@@ -237,6 +242,9 @@ def sync(conn) -> dict:
             for i in now - _written(conn, key, "question"):
                 _set_override(conn, i, "theme", tid)
                 changed["theme"] += 1
+            changed["also"] += _sync_also(conn, key, tid, "also_question",
+                                          {i for line in _section(pg, "also touches") for i in QUESTION.findall(line) if i in node},
+                                          as_parent=True)
 
         changed["holders"] += _sync_holders(conn, holders)
         changed["sources"] += _sync_sources(conn)
@@ -273,6 +281,21 @@ def _sync_text(conn, target, field, page_value: str, db_value: str | None) -> in
         return 0
     _set_override(conn, target, field, page_value)
     return 1
+
+
+def _sync_also(conn, page, node_id, kind, now: set, as_parent=False) -> int:
+    """Cross-links (also_in) listed on a page: one added since the page was written is manual, one
+    deleted is rejected (stage 7 won't re-add it). as_parent: node_id is the parent (a question's
+    "Also relevant" arguments, a theme's "Also touches" questions); otherwise the child (a question's
+    also_themes)."""
+    before = _written(conn, page, kind)
+    pair = (lambda x: (x, node_id)) if as_parent else (lambda x: (node_id, x))
+    for x in now - before:
+        conn.execute("INSERT OR REPLACE INTO also_in(child_id, parent_id, method) VALUES (?,?, 'manual')", pair(x))
+    for x in before - now:
+        conn.execute("INSERT OR REPLACE INTO also_in(child_id, parent_id, method) VALUES (?,?, 'rejected')", pair(x))
+    _record(conn, page, kind, now)
+    return len(now ^ before)
 
 
 def _sync_tensions(conn, key, pg, node) -> int:
@@ -367,6 +390,8 @@ def write(conn) -> dict:
         by_question[a["parent_id"]].append(a)
     questions = conn.execute("SELECT * FROM nodes WHERE kind='question' ORDER BY title").fetchall()
     themes = conn.execute("SELECT * FROM nodes WHERE kind='theme' ORDER BY title").fetchall()
+    arg_by_id = {a["id"]: a for a in args}
+    q_by_id = {i["id"]: i for i in questions}
     counts = collections.Counter()
     keep = set()
 
@@ -404,14 +429,21 @@ def write(conn) -> dict:
             body = [f"> {i['summary'] or ''}", "",
                     f"## Arguments ({len(members)}) · move a line to another question page to move the argument", ""]
             body += [_arg_line(conn, a, holders) for a in first + rest] or ["_(none)_"]
+            also = [arg_by_id[a] for a in db.also_children(conn, i["id"]) if a in arg_by_id]
+            body += ["", f"## Also relevant ({len(also)}) · arguments filed under another question that also bear on "
+                         "this one; delete a line to unlink, add a `- [[arg:…]]` line to link", ""]
+            body += [_arg_line(conn, a, holders, with_question=True) for a in also] or ["_(none)_"]
             body += ["", "## Tensions · delete a line to reject it; add `- [[arg:A]] CONTRADICTS [[arg:B]]` to add one", ""]
             body += [f"- [[arg:{t['src']}]] CONTRADICTS [[arg:{t['dst']}]] · {title_of.get(t['src'])} ↔ "
                      f"{title_of.get(t['dst'])} ({t['method']}, {t['weight']:.2f})" for t in tensions] or ["_(none)_"]
             body += ["", "## Notes", "", override(conn, i["id"], "notes") or ""]
+            also_themes = db.also_parents(conn, i["id"])
             front = {"kind": "question", "id": i["id"], "title": i["title"], "theme": i["parent_id"],
-                     "edited": i["origin"] == "manual", "locked": False}
+                     "also_themes": also_themes, "edited": i["origin"] == "manual", "locked": False}
             path.write_text(_dump(front, "\n".join(body).rstrip() + "\n"), encoding="utf-8")
             _record(conn, page, "arg", ids)
+            _record(conn, page, "also_arg", [a["id"] for a in also])
+            _record(conn, page, "also_theme", also_themes)
             _record(conn, page, "tension", ["|".join(sorted((t["src"], t["dst"]))) for t in tensions])
             counts["questions"] += 1
 
@@ -426,10 +458,16 @@ def write(conn) -> dict:
             its = [i for i in questions if i["parent_id"] == t["id"]]
             body = [f"> {t['summary'] or ''}", "", "## Questions · add a [[question:…]] line here to move a question to this theme", ""]
             body += [f"- [[question:{i['id']}|{i['title']}]] ({len(by_question.get(i['id'], []))} arguments)" for i in its]
+            also = [q_by_id[q] for q in db.also_children(conn, t["id"]) if q in q_by_id]
+            body += ["", f"## Also touches ({len(also)}) · questions filed under another theme that also belong here; "
+                         "delete a line to unlink, add a [[question:…]] line to link", ""]
+            body += [f"- [[question:{i['id']}|{i['title']}]] ({len(by_question.get(i['id'], []))} arguments)"
+                     for i in also] or ["_(none)_"]
             body += ["", "## Notes", "", override(conn, t["id"], "notes") or ""]
             front = {"kind": "theme", "id": t["id"], "title": t["title"], "edited": t["origin"] == "manual", "locked": False}
             path.write_text(_dump(front, "\n".join(body).rstrip() + "\n"), encoding="utf-8")
             _record(conn, page, "question", [i["id"] for i in its])
+            _record(conn, page, "also_question", [i["id"] for i in also])
             counts["themes"] += 1
 
         by_holder = collections.defaultdict(list)
@@ -532,6 +570,8 @@ def _write_index(conn, root, themes, questions, question_file, theme_file, holde
         out += [f"## [[theme:{t['id']}|{t['title']}]]", ""]
         out += [f"- [[question:{i['id']}|{i['title']}]] ({len(by_question.get(i['id'], []))})"
                 for i in questions if i["parent_id"] == t["id"]]
+        title = {i["id"]: i["title"] for i in questions}
+        out += [f"- _also:_ [[question:{q}|{title[q]}]]" for q in db.also_children(conn, t["id"]) if q in title]
         out.append("")
     loose = [i for i in questions if not i["parent_id"]]
     if loose:
